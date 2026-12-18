@@ -6,8 +6,6 @@ import 'formatting.dart';
 import 'labels.dart';
 import 'motion.dart';
 
-const _mint = Color(0xff86f8ce);
-const _lilac = Color(0xffd3baff);
 
 class Dial extends StatelessWidget {
   const Dial({
@@ -29,12 +27,16 @@ class Dial extends StatelessWidget {
         ? context.t('开始测速', 'Start test')
         : context.t('重新测速', 'Test again');
     final phase = reading.phase;
-    final accent = phase == Phase.upload ? _lilac : _mint;
+    final colors = context.colors;
+    final background = Color.alphaBlend(Colors.black.withValues(alpha: context.dark ? .48 : .18), colors.onPrimaryFixed);
+    final primary = colors.primaryFixedDim;
+    final secondary = colors.tertiaryFixedDim;
+    final accent = phase == Phase.upload ? secondary : primary;
     final label = context.status(phase);
     final speed = reading.speed;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: context.dark ? const Color(0xff102522) : const Color(0xff0b332c),
+        color: background,
         borderRadius: BorderRadius.circular(40),
       ),
       child: Padding(
@@ -60,7 +62,7 @@ class Dial extends StatelessWidget {
                     phase == Phase.done
                         ? Icons.done_rounded
                         : Icons.graphic_eq_rounded,
-                    color: const Color(0xff0b332c),
+                    color: background,
                     size: 19,
                   ),
                 ),
@@ -79,7 +81,7 @@ class Dial extends StatelessWidget {
                 Text(
                   reading.bytes > 0 ? context.dataSize(reading.bytes) : 'HTTPS',
                   style: context.type.labelLarge?.copyWith(
-                    color: const Color(0xffb3cfc5),
+                    color: colors.primaryFixed,
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -95,7 +97,7 @@ class Dial extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       RepaintBoundary(
-                        child: CustomPaint(painter: _Arc(motion)),
+                        child: CustomPaint(painter: _Arc(motion, primary, secondary, background)),
                       ),
                       const IgnorePointer(
                         child: ExcludeSemantics(child: _Scale()),
@@ -150,7 +152,7 @@ class Dial extends StatelessWidget {
                                 Text(
                                   'Mbps',
                                   style: context.type.titleMedium?.copyWith(
-                                    color: const Color(0xffc3dcd1),
+                                    color: colors.primaryFixed,
                                   ),
                                 ),
                               ],
@@ -170,8 +172,8 @@ class Dial extends StatelessWidget {
                 key: const ValueKey('run'),
                 onPressed: action,
                 style: FilledButton.styleFrom(
-                  backgroundColor: active ? const Color(0xffffdacf) : _mint,
-                  foregroundColor: const Color(0xff082b22),
+                  backgroundColor: active ? colors.errorContainer : primary,
+                  foregroundColor: active ? colors.onErrorContainer : background,
                   minimumSize: const Size(0, 62),
                   textStyle: const TextStyle(
                     fontSize: 18,
@@ -221,9 +223,9 @@ class _Scale extends StatelessWidget {
                       box.maxHeight * .632 + math.sin(angle) * radius * .80 - 9,
                   child: Center(
                     child: Text(
-                      value >= 1000 ? '${value ~/ 1000}k' : '$value',
+                      value >= 1000 ? '${context.integer(value ~/ 1000)}k' : context.integer(value),
                       style: const TextStyle(
-                        color: Color(0xffa1bbb0),
+                        color: Colors.white70,
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
                       ),
@@ -239,20 +241,21 @@ class _Scale extends StatelessWidget {
 }
 
 class _Arc extends CustomPainter {
-  _Arc(this.motion) : super(repaint: motion);
+  _Arc(this.motion, this.primary, this.secondary, this.background) : super(repaint: motion);
   final AuroraMotion motion;
+  final Color primary, secondary, background;
   @override
   void paint(Canvas canvas, Size size) {
     final r = size.width * .407;
     final center = Offset(size.width / 2, size.height * .632);
     final rect = Rect.fromCircle(center: center, radius: r);
     const start = math.pi * .81, sweep = math.pi * 1.38;
-    final active = Color.lerp(_mint, _lilac, motion.mix)!;
+    final active = Color.lerp(primary, secondary, motion.mix)!;
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = r * .114
-      ..color = const Color(0xff37564f);
+      ..color = Colors.white.withValues(alpha: .16);
     canvas.drawArc(rect, start, sweep, false, paint);
     if (motion.needle > 0) {
       paint.color = active;
@@ -267,8 +270,8 @@ class _Arc extends CustomPainter {
         ..color = i / 60 <= motion.needle
             ? active
             : major
-            ? const Color(0xffa1bbb0)
-            : const Color(0xff62857b);
+            ? Colors.white70
+            : Colors.white38;
       canvas.drawLine(
         center + unit * (r * 1.11),
         center + unit * (r * (major ? 1.18 : 1.14)),
@@ -281,7 +284,7 @@ class _Arc extends CustomPainter {
       ..style = PaintingStyle.fill
       ..color = active;
     canvas.drawCircle(point, r * .081, paint);
-    canvas.drawCircle(point, r * .038, paint..color = const Color(0xff14322b));
+    canvas.drawCircle(point, r * .038, paint..color = background);
     final bar = Rect.fromCenter(
       center: Offset(center.dx, size.height * .898),
       width: r * 1.08,
@@ -289,7 +292,7 @@ class _Arc extends CustomPainter {
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(bar, const Radius.circular(3)),
-      paint..color = const Color(0xff42655d),
+      paint..color = Colors.white24,
     );
     if (motion.progress > 0) {
       canvas.drawRRect(
@@ -303,7 +306,7 @@ class _Arc extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Arc old) => old.motion != motion;
+  bool shouldRepaint(_Arc old) => old.motion != motion || old.primary != primary || old.secondary != secondary || old.background != background;
 }
 
 class Sparkline extends CustomPainter {

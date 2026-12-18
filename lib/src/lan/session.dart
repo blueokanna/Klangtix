@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import 'address.dart';
 import 'iperf.dart';
+import 'ktix.dart';
 import 'openspeed.dart';
 
 enum LanProtocol {
@@ -82,10 +83,8 @@ class LanSample {
 
 typedef LanEvent = ({LanPhase phase, LanSample? sample});
 
-Future<void> _worker((LanOptions, SendPort) input) async {
-  final (options, output) = input;
-  final address = lanAddress(options.host)!;
-  final open = options.protocol == LanProtocol.openSpeedTest;
+Future<void> _worker((LanOptions?, SendPort, WifiLink?) input) async {
+  final (options, output, link) = input;
   void send(LanPhase phase, [LanSample? sample]) =>
       output.send((phase: phase, sample: sample));
   final cancel = ReceivePort();
@@ -98,6 +97,13 @@ Future<void> _worker((LanOptions, SendPort) input) async {
     abort?.call();
   });
   try {
+    if (options == null) {
+      final report = await measureLink(link!, cancelled: () => stopped.isCompleted);
+      if (!stopped.isCompleted) output.send(report);
+      return;
+    }
+    final address = lanAddress(options.host)!;
+    final open = options.protocol == LanProtocol.openSpeedTest;
     if (options.server) {
       final Stream<LanSample> results;
       if (open) {
@@ -179,7 +185,7 @@ Future<void> _worker((LanOptions, SendPort) input) async {
     }
     send(LanPhase.complete);
   } catch (_) {
-    if (!stopped.isCompleted || options.server) send(LanPhase.failed);
+    if (!stopped.isCompleted || options?.server == true) send(LanPhase.failed);
   } finally {
     cancel.close();
     abort?.call();
@@ -190,6 +196,7 @@ Future<void> _worker((LanOptions, SendPort) input) async {
 class LanSession extends ChangeNotifier {
   LanPhase phase = LanPhase.idle;
   LanOptions? options;
+  LinkReport? linkReport;
   LanSample? download, upload, latest;
   bool get active => switch (phase) {
     LanPhase.binding ||
@@ -211,16 +218,21 @@ class LanSession extends ChangeNotifier {
     if (active || phase == LanPhase.idle) return;
     download = upload = latest = null;
     options = null;
+    linkReport = null;
     phase = LanPhase.idle;
     notifyListeners();
   }
 
-  Future<void> start(LanOptions value) async {
+  Future<void> start(LanOptions value) => _start(value, '');
+  Future<void> startLink(String router) => _start(null, router);
+
+  Future<void> _start(LanOptions? value, String router) async {
     if (_disposed || active) return;
     options = value;
     hasListened = false;
+    linkReport = null;
     download = upload = latest = null;
-    phase = value.server ? LanPhase.binding : LanPhase.download;
+    phase = value == null || value.server ? LanPhase.binding : LanPhase.download;
     final inbox = _events = ReceivePort();
     _watchdog = Timer(
       const Duration(seconds: 10),
@@ -230,6 +242,11 @@ class LanSession extends ChangeNotifier {
       if (!identical(inbox, _events)) return;
       if (message is SendPort) {
         _cancel = message;
+        return;
+      }
+      if (message is LinkReport) {
+        linkReport = message;
+        _finish(LanPhase.complete);
         return;
       }
       if (message is! LanEvent) {
@@ -257,6 +274,21 @@ class LanSession extends ChangeNotifier {
     // Wait for the previous OS listener to release its port before a restart.
     await _released;
     if (!identical(inbox, _events)) return;
+    WifiLink? link;
+    if (value == null) {
+      try {
+        link = await WifiLink.read(router);
+      } on FormatException {
+        if (identical(inbox, _events)) _finish(LanPhase.failed);
+        return;
+      }
+      if (!identical(inbox, _events)) return;
+      if (link.router == null) {
+        linkReport = LinkReport(link, 0, null);
+        _finish(LanPhase.complete);
+        return;
+      }
+    }
     final exited = ReceivePort();
     final done = Completer<void>();
     _released = done.future;
@@ -274,10 +306,10 @@ class LanSession extends ChangeNotifier {
     try {
       final isolate = await Isolate.spawn(
         _worker,
-        (value, inbox.sendPort),
+        (value, inbox.sendPort, link),
         onExit: exited.sendPort,
         onError: inbox.sendPort,
-        debugName: 'Klangtix ${value.protocol.label}',
+        debugName: 'Klangtix ${value?.protocol.label ?? 'ktix'}',
       );
       void terminate() {
         if (done.isCompleted) return;

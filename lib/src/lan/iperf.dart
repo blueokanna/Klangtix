@@ -235,7 +235,16 @@ class _Session {
   Future<void> acceptData(Socket socket, InternetAddress peer) async {
     final waiting = _waiting;
     if (waiting == null || _candidate != null || peer != _peer) {
-      socket.destroy();
+      // An unsolicited control connection expects a one-byte busy response.
+      try {
+        socket.done.ignore();
+        socket.add([_accessDenied]);
+        await socket.flush().timeout(_handshake, onTimeout: socket.destroy);
+      } on IOException {
+        // A disconnected contender must not affect the active session.
+      } finally {
+        socket.destroy();
+      }
       return;
     }
     final candidate = _candidate = _Channel(socket);

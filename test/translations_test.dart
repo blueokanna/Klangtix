@@ -38,6 +38,7 @@ void main() {
     }
     expect(keys, isNotEmpty);
     expect(keys.difference(catalog.keys.toSet()), isEmpty);
+    expect(simplifiedChinese.keys.toSet().difference(keys), isEmpty);
   });
 
   test('every catalog language renders both interpolated values', () {
@@ -66,9 +67,38 @@ void main() {
       'Jusqu’à 1 024 MiB de données utiles au total',
     );
     expect(translate(const Locale('ja'), '', '4 streams'), '4 ストリーム');
-    expect(translate(const Locale('zh', 'CN'), '清空', 'Clear'), '清空');
     expect(translate(const Locale('de'), '', 'iperf3'), 'iperf3');
     expect(translate(const Locale('nl'), '', 'Ready'), 'Ready');
+  });
+
+  test('Simplified Chinese preserves context and localized payload values', () {
+    const cn = Locale('zh', 'CN');
+    expect(translate(cn, '清空', 'Clear'), '清空');
+    expect(translate(cn, '清除', 'Clear'), '清除');
+    expect(translate(cn, '检测链路', 'Check link'), '检测链路');
+    expect(translate(cn, '启动服务', 'Start server'), '启动服务器');
+    expect(
+      translate(const Locale('zh', 'TW'), '启动服务', 'Start server'),
+      '啟動伺服器',
+    );
+    expect(
+      translate(cn, '合计 1,024 MiB', 'Up to 1,024 MiB of combined payload'),
+      '下载和上传的有效数据合计不超过 1,024 MiB',
+    );
+  });
+
+  test('German keeps the HTTP status, units and connection counts', () {
+    const de = Locale('de', 'AT');
+    expect(
+      translate(de, '', 'The node rejected the request (HTTP 503).'),
+      'Der Testserver hat die Anfrage abgelehnt (HTTP 503).',
+    );
+    expect(
+      translate(de, '', 'Up to 1.024 MiB of combined payload'),
+      'Bis zu 1.024 MiB Nutzdaten für Download und Upload zusammen',
+    );
+    expect(translate(de, '', '4 streams'), '4 parallele Verbindungen');
+    expect(translate(de, '', '1 stream'), '1 Verbindung');
   });
 
   test(
@@ -105,25 +135,45 @@ void main() {
     },
   );
 
-  test(
-    'fallbacks prioritize the active script and cover the language picker',
-    () {
-      const families = {
-        'zh-Hans': 'Noto Sans SC',
-        'zh-Hant': 'Noto Sans TC',
-        'ja': 'Noto Sans JP',
-        'ko': 'Noto Sans KR',
-        'ar': 'Noto Sans Arabic',
-        'en': 'Noto Sans',
-      };
-      for (final locale in appLocales) {
-        final fonts = fontFallback(locale);
-        expect(fonts.first, families[locale.toLanguageTag()] ?? 'Noto Sans');
-        expect(fonts, unorderedEquals(families.values));
-      }
-      expect(fontFallback(const Locale('zh', 'HK')).first, 'Noto Sans TC');
-    },
-  );
+  test('only the active script adds a bundled fallback font', () {
+    const families = {
+      'zh-Hans': ['Noto Sans SC'],
+      'zh-Hant': ['Noto Sans TC'],
+      'ja': ['Noto Sans JP'],
+      'ko': ['Noto Sans KR'],
+      'ar': ['Noto Sans Arabic'],
+    };
+    for (final locale in appLocales) {
+      expect(
+        fontFallback(locale),
+        families[locale.toLanguageTag()] ?? const <String>[],
+        reason: locale.toLanguageTag(),
+      );
+    }
+    expect(fontFallback(const Locale('zh', 'HK')), ['Noto Sans TC']);
+    expect(fontFallback(const Locale('zh', 'SG')), ['Noto Sans SC']);
+    expect(fontFallback(const Locale('ar', 'EG')), ['Noto Sans Arabic']);
+    expect(fontFallback(const Locale('de', 'AT')), isEmpty);
+  });
+
+  testWidgets('transfer colors follow the active theme seed', (tester) async {
+    const sample = SizedBox(key: ValueKey('sample'));
+    for (final brightness in Brightness.values) {
+      final scheme = ColorScheme.fromSeed(
+        seedColor: Colors.indigo,
+        brightness: brightness,
+      );
+      await tester.pumpWidget(
+        Theme(
+          data: ThemeData(colorScheme: scheme),
+          child: sample,
+        ),
+      );
+      final context = tester.element(find.byWidget(sample));
+      expect(context.downColor, scheme.primary);
+      expect(context.upColor, scheme.tertiary);
+    }
+  });
 
   testWidgets('Arabic labels keep HTTP status and payload in LTR runs', (
     tester,

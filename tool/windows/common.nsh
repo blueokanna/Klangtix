@@ -12,11 +12,14 @@ AllowSkipFiles off
 Name "Klangtix"
 Icon "..\..\windows\runner\resources\app_icon.ico"
 VIProductVersion "${QUAD}"
-VIAddVersionKey /LANG=1033 "ProductName" "Klangtix"
-VIAddVersionKey /LANG=1033 "ProductVersion" "${VERSION}"
-VIAddVersionKey /LANG=1033 "FileVersion" "${VERSION}"
-VIAddVersionKey /LANG=1033 "FileDescription" "Klangtix ${KIND}"
-VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright (C) 2026 Klangtix"
+!macro VersionInfo language description
+  VIAddVersionKey /LANG=${language} "ProductName" "Klangtix"
+  VIAddVersionKey /LANG=${language} "ProductVersion" "${VERSION}"
+  VIAddVersionKey /LANG=${language} "FileVersion" "${VERSION}"
+  VIAddVersionKey /LANG=${language} "FileDescription" "${description}"
+  VIAddVersionKey /LANG=${language} "LegalCopyright" "Copyright (C) 2026 Klangtix"
+!macroend
+!include /CHARSET=UTF8 languages.nsh
 
 !macro Fail reason
   SetErrorLevel 1
@@ -26,7 +29,7 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright (C) 2026 Klangtix"
 
 !macro RequireX64
   ${IfNot} ${RunningX64}
-    !insertmacro Fail "Klangtix requires 64-bit Windows."
+    !insertmacro Fail "$(RequiresX64)"
   ${EndIf}
 !macroend
 

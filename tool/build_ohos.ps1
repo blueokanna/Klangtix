@@ -63,7 +63,7 @@ function Copy-OhosBuildInputs([string] $Destination) {
     # Stage only sources so Flutter can resolve packages and generate platform files in isolation.
     $paths = @(
         'pubspec.yaml', 'LICENSE', 'lib', 'assets\nodes', 'assets\branding\mark-black.png',
-        'assets\fonts', 'assets\shaders',
+        'assets\fonts', 'assets\shaders', 'rust_builder\pubspec.yaml', 'rust_builder\lib',
         'ohos\AppScope', 'ohos\build-profile.json5', 'ohos\oh-package.json5',
         'ohos\hvigorconfig.ts', 'ohos\hvigorfile.ts', 'ohos\hvigor\hvigor-config.json5',
         'ohos\entry\build-profile.json5', 'ohos\entry\hvigorfile.ts',
@@ -83,6 +83,30 @@ function Copy-OhosBuildInputs([string] $Destination) {
     $adapted = $original -replace '(?m)^  material_ui: [^\r\n]+', "  flutter_localizations:`n    sdk: flutter"
     if ($original -eq $adapted) { throw 'Missing material_ui in the application manifest. Check the HarmonyOS adapter.' }
     [IO.File]::WriteAllText($manifest, $adapted, [Text.UTF8Encoding]::new($false))
+}
+
+function Build-OhosRust([string] $Directory) {
+    $native = $env:OHOS_SDK_HOME
+    if (!$native) { throw 'Set OHOS_SDK_HOME to the HarmonyOS SDK native directory containing llvm and sysroot.' }
+    $clang = Join-Path $native 'llvm\bin\clang.exe'
+    $sysroot = Join-Path $native 'sysroot'
+    if (!(Test-Path -LiteralPath $clang) -or !(Test-Path -LiteralPath $sysroot)) { throw 'The HarmonyOS native toolchain is incomplete.' }
+    $linker = $env:CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER
+    $flags = $env:CARGO_ENCODED_RUSTFLAGS
+    try {
+        $env:CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER = $clang
+        $env:CARGO_ENCODED_RUSTFLAGS = @('-C','link-arg=--target=aarch64-linux-ohos','-C','link-arg=-fuse-ld=lld','-C',"link-arg=--sysroot=$sysroot") -join [char]31
+        $target = 'aarch64-unknown-linux-ohos'
+        $output = Join-Path $root 'build\ohos-rust'
+        & cargo build --locked --release --manifest-path (Join-Path $root 'rust\Cargo.toml') --target $target --target-dir $output
+        if ($LASTEXITCODE -ne 0) { throw 'Rust build for HarmonyOS arm64 failed.' }
+        $libs = Join-Path $Directory 'ohos\entry\libs\arm64-v8a'
+        $null = [IO.Directory]::CreateDirectory($libs)
+        Copy-Item -LiteralPath (Join-Path $output "$target\release\librust_lib_klangtix.so") -Destination $libs
+    } finally {
+        $env:CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER = $linker
+        $env:CARGO_ENCODED_RUSTFLAGS = $flags
+    }
 }
 
 function Remove-OhosStage([string] $Directory) {
@@ -138,6 +162,7 @@ try {
             throw 'The selected Flutter SDK lacks CPF-Flutter 3.47.x HAP build support.'
         }
         Sync-OhosIcons (Join-Path $work 'ohos')
+        Build-OhosRust $work
         if ($SigningProfile) {
             Copy-Item -LiteralPath $SigningProfile -Destination (Join-Path $work 'ohos\build-profile.json5') -Force
         }

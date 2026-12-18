@@ -113,10 +113,18 @@ class RunOptions {
     this.node,
     this.profile = Profile.standard,
     this.parallel = true,
+    this.automaticSource = Source.global,
+    this.preferredNode,
   });
   final Node? node;
   final Profile profile;
   final bool parallel;
+
+  /// The bundled or remote directory used when [node] is null.
+  final Source automaticSource;
+
+  /// A previously successful automatic candidate to try first after probing.
+  final Node? preferredNode;
   int get connections => parallel ? 4 : 1;
 }
 

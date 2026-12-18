@@ -7,20 +7,42 @@ import 'glass.dart';
 import 'home.dart';
 import 'labels.dart';
 import 'local.dart';
+import 'motion.dart';
 import 'panels.dart';
 import 'translations.dart';
+
+enum Palette {
+  jade(Color(0xff006d59)),
+  indigo(Color(0xff4356bc)),
+  amber(Color(0xffad6600)),
+  rose(Color(0xffaf395f));
+
+  const Palette(this.color);
+  final Color color;
+
+  String nameFor(BuildContext context) => switch (this) {
+    jade => context.t('翡翠绿', 'Jade'),
+    indigo => context.t('靛蓝', 'Indigo'),
+    amber => context.t('琥珀橙', 'Amber'),
+    rose => context.t('玫瑰红', 'Rose'),
+  };
+}
 
 class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
     required this.dashboard,
     required this.mode,
+    required this.palette,
+    required this.onPalette,
     required this.locale,
     required this.onTheme,
     required this.onLocale,
   });
   final Dashboard dashboard;
   final ThemeMode mode;
+  final Palette palette;
+  final ValueChanged<Palette> onPalette;
   final Locale? locale;
   final ValueChanged<ThemeMode> onTheme;
   final ValueChanged<Locale?> onLocale;
@@ -31,6 +53,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final local = LanSession();
   int tab = 0;
+  final _pages = <int>{0};
   GlassStyle style = GlassStyle.liquid;
   int? busy;
   @override
@@ -71,10 +94,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void _select(int next) {
     if (next == tab) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => tab = next);
+    setState(() {
+      _pages.add(next);
+      tab = next;
+    });
   }
 
-  void _start(LanOptions? options) {
+  void _start(LanOptions? options, {String? router}) {
     if (widget.dashboard.current.running || local.active) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -90,7 +116,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         );
       return;
     }
-    if (options == null) {
+    if (router != null) {
+      local.startLink(router);
+    } else if (options == null) {
       widget.dashboard.start();
     } else {
       local.start(options);
@@ -163,6 +191,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     onSelected: (choice) {
       if (choice is ThemeMode) {
         widget.onTheme(choice);
+      } else if (choice is Palette) {
+        widget.onPalette(choice);
       } else if (choice is GlassStyle) {
         setState(() => style = choice);
       }
@@ -191,6 +221,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           value: item,
           checked: item == style,
           child: Text(item == GlassStyle.aero ? 'AeroGlass' : 'LiquidGlass'),
+        ),
+      const PopupMenuDivider(),
+      PopupMenuItem(enabled: false, child: Text(context.t('主题色', 'Theme color'), style: context.type.labelLarge)),
+      for (final tone in Palette.values)
+        CheckedPopupMenuItem(
+          value: tone,
+          checked: tone == widget.palette,
+          child: Row(children: [
+            Icon(Icons.circle, color: tone.color, size: 18),
+            const SizedBox(width: 10),
+            Flexible(child: Text(tone.nameFor(context))),
+          ]),
         ),
     ],
   );
@@ -280,39 +322,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                               dashboard: widget.dashboard,
                               onStart: () => _start(null),
                             ),
-                            LocalPage(session: local, onStart: _start),
+                            LocalPage(session: local, onStart: _start, onLink: (ip) => _start(null, router: ip)),
                             History(dashboard: widget.dashboard),
                           ].indexed)
-                            TweenAnimationBuilder<double>(
-                              tween: Tween(
-                                begin: tab == i ? 1 : 0,
-                                end: tab == i ? 1 : 0,
+                            if (_pages.contains(i))
+                              PageMotion(
+                                key: ValueKey(i),
+                                visible: tab == i,
+                                immediate: _pages.length == 1 || context.reduce,
+                                onHidden: () {
+                                  if (mounted && tab != i && i != 1 && _pages.contains(i)) {
+                                    setState(() => _pages.remove(i));
+                                  }
+                                },
+                                child: child,
                               ),
-                              duration: context.reduce
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 300),
-                              curve: Curves.easeOutCubic,
-                              builder: (context, t, page) => Offstage(
-                                offstage: t == 0 && tab != i,
-                                child: Transform.translate(
-                                  offset: Offset(0, (1 - t) * 14),
-                                  child: Opacity(opacity: t, child: page),
-                                ),
-                              ),
-                              child: ExcludeFocus(
-                                excluding: tab != i,
-                                child: ExcludeSemantics(
-                                  excluding: tab != i,
-                                  child: IgnorePointer(
-                                    ignoring: tab != i,
-                                    child: TickerMode(
-                                      enabled: tab == i,
-                                      child: child,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
                         ],
                       ),
                       if (compact && !keyboard) ...[
@@ -330,8 +354,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                   stops: const [0, .45, 1],
                                   colors: [
                                     context.colors.surface.withValues(alpha: 0),
-                                    context.colors.surface.withValues(alpha: .58),
-                                    context.colors.surface,
+                                    context.colors.surface.withValues(alpha: style == GlassStyle.liquid ? .16 : .40),
+                                    context.colors.surface.withValues(alpha: .84),
                                   ],
                                 ),
                               ),

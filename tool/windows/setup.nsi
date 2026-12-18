@@ -22,10 +22,10 @@
 
 UninstallIcon "..\..\windows\runner\resources\app_icon.ico"
 BrandingText "Klangtix ${VERSION}"
-ComponentText "Install Klangtix ${VERSION} for your account in $INSTDIR."
+ComponentText "$(InstallPrompt)"
 Page components
 Page instfiles
-UninstallText "Remove Klangtix from your account? Other files in the installation folder will be kept."
+UninstallText "$(UninstallPrompt)"
 UninstPage uninstConfirm
 UninstPage instfiles
 
@@ -40,11 +40,11 @@ UninstPage instfiles
   Pop $1
   ${If} $0 P= 0
   ${OrIf} $1 = 183
-    !insertmacro Fail "Klangtix setup is already running."
+    !insertmacro Fail "$(SetupBusy)"
   ${EndIf}
   Return
 invalid:
-  !insertmacro Fail "Cannot verify the Klangtix installation folder for this account."
+  !insertmacro Fail "$(InvalidFolder)"
 !macroend
 
 Function .onInit
@@ -98,7 +98,7 @@ FunctionEnd
   ${EndIf}
 !macroend
 
-Section "Klangtix and Start menu shortcut"
+Section "$(MainComponent)"
   SectionIn RO
   !insertmacro CheckRoot
   ${If} HKCU ${RegKeyIsEmpty} "${KEY}"
@@ -133,18 +133,18 @@ Section "Klangtix and Start menu shortcut"
   !insertmacro AddLink "${MENU}" "StartLink"
   Return
 unsafe:
-  !insertmacro Fail "The install folder is in use, redirected, or belongs to a different installation. Uninstall any previous version first."
+  !insertmacro Fail "$(UnsafeFolder)"
 locked:
-  !insertmacro Fail "Close Klangtix and retry setup."
+  !insertmacro Fail "$(SetupLocked)"
 failed:
-  !insertmacro Fail "Unable to complete setup. Check free space and your account permissions."
+  !insertmacro Fail "$(SetupFailed)"
 SectionEnd
 
-Section "Desktop shortcut"
+Section "$(DesktopShortcut)"
   !insertmacro AddLink "${DESK}" "DesktopLink"
   Return
 failed:
-  !insertmacro Fail "Klangtix was installed but the desktop shortcut could not be created."
+  !insertmacro Fail "$(ShortcutFailed)"
 SectionEnd
 
 ; Only remove links created by setup that still point to this installation.
@@ -192,9 +192,9 @@ Section "Uninstall"
   RMDir "$INSTDIR"
   Return
 unsafe:
-  !insertmacro Fail "Cannot verify this Klangtix installation. No files were removed."
+  !insertmacro Fail "$(UninstallUnsafe)"
 locked:
-  !insertmacro Fail "Close Klangtix and retry uninstall."
+  !insertmacro Fail "$(UninstallLocked)"
 failed:
-  !insertmacro Fail "Unable to remove the Klangtix uninstall registration."
+  !insertmacro Fail "$(UninstallFailed)"
 SectionEnd

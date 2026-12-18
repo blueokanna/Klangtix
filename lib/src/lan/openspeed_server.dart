@@ -11,7 +11,14 @@ part 'openspeed_page.dart';
 const _downloadSize = 30 * mib;
 const _uploadLimit = 35 * mib;
 const _requestLimit = Duration(seconds: 90);
-const _allowedHeaders = {'content-type', 'cache-control', 'pragma', 'accept'};
+const _allowedHeaders = {
+  'content-type',
+  'cache-control',
+  'pragma',
+  'accept',
+  'if-modified-since',
+  'x-requested-with',
+};
 
 /// HTTP/1.1 endpoints for the OpenSpeedTest browser client.
 class OpenSpeedServer {

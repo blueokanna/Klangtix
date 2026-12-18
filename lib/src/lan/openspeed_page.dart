@@ -24,7 +24,7 @@ String _pageLanguage(String header) {
 
 String _page(String language) {
   String text(String zh, String en) => htmlEscape.convert(
-    language == 'zh-Hans' ? zh : catalog[en]?.inLanguage(language) ?? en,
+    language == 'zh-Hans' ? simplifiedChinese[en] ?? zh : catalog[en]?.inLanguage(language) ?? en,
   );
   final title = text('局域网', 'Local network');
   return '''<!doctype html>

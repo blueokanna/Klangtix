@@ -64,25 +64,14 @@ String localeName(Locale locale) => switch (_language(locale)) {
   _ => locale.toLanguageTag(),
 };
 
-List<String> fontFallback(Locale locale) {
-  final first = switch (_language(locale)) {
-    'zh-Hans' => 'Noto Sans SC',
-    'zh-Hant' => 'Noto Sans TC',
-    'ja' => 'Noto Sans JP',
-    'ko' => 'Noto Sans KR',
-    'ar' => 'Noto Sans Arabic',
-    _ => 'Noto Sans',
-  };
-  return <String>{
-    first,
-    'Noto Sans',
-    'Noto Sans Arabic',
-    'Noto Sans SC',
-    'Noto Sans TC',
-    'Noto Sans JP',
-    'Noto Sans KR',
-  }.toList(growable: false);
-}
+List<String> fontFallback(Locale locale) => switch (_language(locale)) {
+  'zh-Hans' => const ['Noto Sans SC'],
+  'zh-Hant' => const ['Noto Sans TC'],
+  'ja' => const ['Noto Sans JP'],
+  'ko' => const ['Noto Sans KR'],
+  'ar' => const ['Noto Sans Arabic'],
+  _ => const [],
+};
 
 // Callers interpolate these values before invoking t. Match the complete English
 // sentence so unrelated numbers, such as stream counts, stay literal keys.
@@ -93,21 +82,20 @@ final _parameters = {
 
 String translate(Locale locale, String zh, String en) {
   final language = _language(locale);
-  if (language == 'zh-Hans') return zh;
   if (language == 'en') return en;
 
-  var entry = catalog[en];
-  String? value;
-  if (entry == null) {
-    for (final pattern in _parameters.entries) {
-      final match = pattern.key.firstMatch(en);
-      if (match == null) continue;
-      entry = catalog[pattern.value];
-      value = match[1];
-      break;
-    }
+  String? lookup(String key) => language == 'zh-Hans'
+      ? simplifiedChinese[key]
+      : catalog[key]?.inLanguage(language);
+
+  final text = lookup(en);
+  if (text != null) return text;
+  for (final pattern in _parameters.entries) {
+    final match = pattern.key.firstMatch(en);
+    if (match == null) continue;
+    final template = lookup(pattern.value);
+    if (template != null) return template.replaceFirst('{value}', match[1]!);
+    break;
   }
-  if (entry == null) return language == 'zh-Hant' ? zh : en;
-  final text = entry.inLanguage(language) ?? en;
-  return value == null ? text : text.replaceFirst('{value}', value);
+  return locale.languageCode == 'zh' ? zh : en;
 }

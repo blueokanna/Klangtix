@@ -6,6 +6,96 @@ import 'package:flutter/scheduler.dart';
 import '../network/model.dart';
 import 'design.dart';
 
+class PageMotion extends StatefulWidget {
+  const PageMotion({
+    super.key,
+    required this.visible,
+    required this.immediate,
+    required this.onHidden,
+    required this.child,
+  });
+
+  final bool visible;
+  final bool immediate;
+  final VoidCallback onHidden;
+  final Widget child;
+
+  @override
+  State<PageMotion> createState() => _PageMotionState();
+}
+
+class _PageMotionState extends State<PageMotion> with SingleTickerProviderStateMixin {
+  late final _progress = AnimationController.unbounded(vsync: this);
+
+  @override
+  void initState() {
+    super.initState();
+    _transition();
+  }
+
+  @override
+  void didUpdateWidget(PageMotion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.visible != widget.visible || widget.immediate && _progress.isAnimating) {
+      _transition();
+    }
+  }
+
+  void _transition() {
+    final target = widget.visible ? 1.0 : 0.0;
+    if (widget.immediate || _progress.value == target) {
+      _progress.value = target;
+      if (!widget.visible) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _hidden());
+      }
+      return;
+    }
+    final flight = _progress.animateWith(SpringSimulation(
+      pageSpring,
+      _progress.value,
+      target,
+      _progress.velocity,
+      snapToEnd: true,
+    ));
+    if (!widget.visible) flight.then((_) => _hidden());
+  }
+
+  void _hidden() {
+    if (mounted && !widget.visible && _progress.value == 0) widget.onHidden();
+  }
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _progress,
+    builder: (context, page) {
+      final t = _progress.value.clamp(0.0, 1.0);
+      return Offstage(
+        offstage: t == 0 && !widget.visible,
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * 14),
+          child: Opacity(opacity: t, child: page),
+        ),
+      );
+    },
+    child: ExcludeFocus(
+      excluding: !widget.visible,
+      child: ExcludeSemantics(
+        excluding: !widget.visible,
+        child: IgnorePointer(
+          ignoring: !widget.visible,
+          child: TickerMode(enabled: widget.visible, child: widget.child),
+        ),
+      ),
+    ),
+  );
+}
+
 class _Track {
   _Track(this.value);
   double value;

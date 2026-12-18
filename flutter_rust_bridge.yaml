@@ -1,3 +1,7 @@
 rust_input: crate::api
 rust_root: rust/
 dart_output: rust_builder/lib/src/rust
+dart_root: rust_builder
+dart_format: false
+dart_fix: false
+auto_upgrade_dependency: false

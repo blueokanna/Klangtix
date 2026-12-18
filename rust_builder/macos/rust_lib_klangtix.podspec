@@ -5,13 +5,11 @@
 Pod::Spec.new do |s|
   s.name             = 'rust_lib_klangtix'
   s.version          = '0.0.1'
-  s.summary          = 'A new Flutter FFI plugin project.'
-  s.description      = <<-DESC
-A new Flutter FFI plugin project.
-                       DESC
-  s.homepage         = 'http://example.com'
-  s.license          = { :file => '../LICENSE' }
-  s.author           = { 'Your Company' => 'email@example.com' }
+  s.summary          = 'Klangtix native gateway measurements.'
+  s.description      = 'Datagram ICMP echo measurements for the Klangtix Flutter application.'
+  s.homepage         = 'https://polyformproject.org/licenses/shield/1.0.0/'
+  s.license          = { :type => 'PolyForm Shield 1.0.0', :file => '../../LICENSE' }
+  s.author           = 'Klangtix'
 
   # This will ensure the source files in Classes/ are included in the native
   # builds of apps using this FFI plugin. Podspec does not support relative
@@ -21,8 +19,7 @@ A new Flutter FFI plugin project.
   s.source_files     = 'Classes/**/*'
   s.dependency 'FlutterMacOS'
 
-  s.platform = :osx, '10.11'
-  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
+  s.platform = :osx, '12.0'
   s.swift_version = '5.0'
 
   s.script_phase = {

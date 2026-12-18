@@ -1,5 +1,5 @@
 name: rust_lib_klangtix
-description: "Utility to build Rust code"
+description: Native ktix gateway measurements and generated Flutter Rust Bridge bindings.
 version: 0.0.1
 publish_to: none
 

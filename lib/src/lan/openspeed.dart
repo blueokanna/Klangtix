@@ -56,6 +56,7 @@ class OpenSpeedClient {
         if (upload) {
           request.headers.contentType = ContentType.binary;
           request.contentLength = blocks * blockSize;
+          request.bufferOutput = false;
           // A disconnect during addStream can also complete done with an error.
           request.done.ignore();
           await request.addStream(payload(blocks)).timeout(idleTimeout);

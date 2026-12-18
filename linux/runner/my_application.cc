@@ -11,6 +11,97 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+namespace {
+constexpr char kManager[] = "org.freedesktop.NetworkManager";
+constexpr char kManagerPath[] = "/org/freedesktop/NetworkManager";
+constexpr char kActive[] = "org.freedesktop.NetworkManager.Connection.Active";
+constexpr char kWireless[] = "org.freedesktop.NetworkManager.Device.Wireless";
+constexpr char kIp4[] = "org.freedesktop.NetworkManager.IP4Config";
+
+// Request only individual properties so no network identifiers are collected.
+GVariant* ReadProperty(GDBusConnection* bus, const char* path,
+                       const char* interface, const char* name) {
+  g_autoptr(GVariant) reply = g_dbus_connection_call_sync(
+      bus, kManager, path, "org.freedesktop.DBus.Properties", "Get",
+      g_variant_new("(ss)", interface, name), G_VARIANT_TYPE("(v)"),
+      G_DBUS_CALL_FLAGS_NO_AUTO_START, 500, nullptr, nullptr);
+  if (!reply) return nullptr;
+  GVariant* value = nullptr;
+  g_variant_get(reply, "(v)", &value);
+  return value;
+}
+
+void ReadLink(FlValue* link) {
+  g_autoptr(GDBusConnection) bus =
+      g_bus_get_sync(G_BUS_TYPE_SYSTEM, nullptr, nullptr);
+  if (!bus) return;
+  g_autoptr(GVariant) primary =
+      ReadProperty(bus, kManagerPath, kManager, "PrimaryConnection");
+  if (!primary) return;
+  const char* active = g_variant_get_string(primary, nullptr);
+  if (g_str_equal(active, "/")) return;
+  g_autoptr(GVariant) type = ReadProperty(bus, active, kActive, "Type");
+  if (!type) return;
+  const char* name = g_variant_get_string(type, nullptr);
+  if (!g_str_equal(name, "802-11-wireless")) {
+    if (g_str_equal(name, "802-3-ethernet") || g_str_equal(name, "gsm") ||
+        g_str_equal(name, "cdma")) {
+      fl_value_set_string_take(link, "wifi", fl_value_new_bool(FALSE));
+    }
+    return;
+  }
+  g_autoptr(GVariant) devices = ReadProperty(bus, active, kActive, "Devices");
+  if (!devices || g_variant_n_children(devices) != 1) return;
+  const char* device = nullptr;
+  g_variant_get_child(devices, 0, "&o", &device);
+  g_autoptr(GVariant) mode = ReadProperty(bus, device, kWireless, "Mode");
+  constexpr guint32 kInfrastructure = 2;  // NM_802_11_MODE_INFRA
+  if (!mode || g_variant_get_uint32(mode) != kInfrastructure) return;
+  fl_value_set_string_take(link, "wifi", fl_value_new_bool(TRUE));
+
+  // NetworkManager reports the station's TX bitrate in kbit/s.
+  g_autoptr(GVariant) rate = ReadProperty(bus, device, kWireless, "Bitrate");
+  if (rate && g_variant_get_uint32(rate) > 0) {
+    fl_value_set_string_take(link, "txMbps",
+                             fl_value_new_float(g_variant_get_uint32(rate) / 1000.0));
+  }
+  g_autoptr(GVariant) config = ReadProperty(bus, active, kActive, "Ip4Config");
+  if (!config || g_str_equal(g_variant_get_string(config, nullptr), "/")) return;
+  g_autoptr(GVariant) gateway = ReadProperty(
+      bus, g_variant_get_string(config, nullptr), kIp4, "Gateway");
+  if (!gateway) return;
+  const char* address = g_variant_get_string(gateway, nullptr);
+  g_autoptr(GInetAddress) ip = g_inet_address_new_from_string(address);
+  if (!ip || g_inet_address_get_family(ip) != G_SOCKET_FAMILY_IPV4) return;
+  const auto first = g_inet_address_to_bytes(ip)[0];
+  if (first > 0 && first < 224 && first != 127) {
+    fl_value_set_string_take(link, "gateway", fl_value_new_string(address));
+  }
+}
+
+void HandleLinkCall(FlMethodChannel*, FlMethodCall* call, gpointer) {
+  if (!g_str_equal(fl_method_call_get_name(call), "readLink")) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  g_autoptr(GTask) task = g_task_new(
+      call, nullptr,
+      [](GObject* source, GAsyncResult* result, gpointer) {
+        g_autoptr(FlValue) link = static_cast<FlValue*>(
+            g_task_propagate_pointer(G_TASK(result), nullptr));
+        fl_method_call_respond_success(FL_METHOD_CALL(source), link, nullptr);
+      },
+      nullptr);
+  g_task_run_in_thread(task, [](GTask* task, gpointer, gpointer, GCancellable*) {
+    FlValue* link = fl_value_new_map();
+    ReadLink(link);
+    g_task_return_pointer(task, link, [](gpointer value) {
+      fl_value_unref(static_cast<FlValue*>(value));
+    });
+  });
+}
+}  // namespace
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -61,6 +152,12 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  g_autoptr(FlMethodChannel) channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "io.klangtix.app/ktix", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(channel, HandleLinkCall, nullptr,
+                                            nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

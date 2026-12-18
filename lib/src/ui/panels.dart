@@ -75,6 +75,7 @@ Future<RunOptions?> settingsPanel(BuildContext context, RunOptions current) {
                   context,
                   RunOptions(
                     node: current.node,
+                    automaticSource: current.automaticSource,
                     profile: profile,
                     parallel: parallel,
                   ),

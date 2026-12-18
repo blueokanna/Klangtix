@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 export 'package:material_ui/material_ui.dart';
 
 const gaugeSpring = Springs.expressiveDefaultSpatial;
+const pageSpring = Springs.expressiveSlowEffects;
 const directoryLoader = LoadingIndicator();
 
 OutlinedBorder emblem(bool active) => MaterialShapeBorder(

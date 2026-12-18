@@ -8,11 +8,12 @@ import 'design.dart';
 import 'formatting.dart';
 import 'labels.dart';
 
-typedef Selection = ({Node? node});
+typedef Selection = ({Node? node, Source automaticSource});
 
 class Nodes extends StatefulWidget {
-  const Nodes({super.key, required this.selected});
+  const Nodes({super.key, required this.selected, this.automaticSource = Source.global});
   final Node? selected;
+  final Source automaticSource;
   @override
   State<Nodes> createState() => _NodesState();
 }
@@ -22,6 +23,7 @@ class _NodesState extends State<Nodes> {
   final _directory = DirectoryClient();
   late Source _source;
   List<Node> _items = [];
+  final _bundled = <Source, Future<List<Node>>>{};
   bool _loading = false, _failed = false;
   int _version = 0;
   Timer? _debounce;
@@ -32,6 +34,7 @@ class _NodesState extends State<Nodes> {
       Source.custom => Source.custom,
       Source.mainland => Source.mainland,
       Source.regional => Source.regional,
+      null => widget.automaticSource,
       _ => Source.global,
     };
     if (_source == Source.custom) _search.text = widget.selected!.host;
@@ -60,16 +63,11 @@ class _NodesState extends State<Nodes> {
     if (!_loading) return;
     Future<void> load() async {
       try {
-        final nodes = _source == Source.global
+        final source = _source;
+        final nodes = source == Source.global
             ? await _directory.search(query)
-            : parseDirectory(
-                await rootBundle.loadString(
-                  _source == Source.mainland
-                      ? 'assets/nodes/cn.json'
-                      : 'assets/nodes/regional.json',
-                ),
-                _source,
-              ).where((item) => item.matches(query)).toList();
+            : (await _bundled.putIfAbsent(source, () => loadBundledNodes(source, rootBundle.loadString)))
+                .where((item) => item.matches(query)).toList(growable: false);
         if (mounted && token == _version) {
           setState(() {
             _items = nodes;
@@ -78,6 +76,7 @@ class _NodesState extends State<Nodes> {
         }
       } on Exception {
         if (mounted && token == _version) {
+          _bundled.remove(_source);
           setState(() {
             _failed = true;
             _loading = false;
@@ -93,7 +92,8 @@ class _NodesState extends State<Nodes> {
     }
   }
 
-  void _select(Node? value) => Navigator.pop<Selection>(context, (node: value));
+  void _select(Node? value, [Source automaticSource = Source.global]) =>
+      Navigator.pop<Selection>(context, (node: value, automaticSource: automaticSource));
   @override
   Widget build(BuildContext context) {
     final custom = _source == Source.custom;
@@ -144,9 +144,18 @@ class _NodesState extends State<Nodes> {
                                   ),
                                 ),
                                 onTap: () => _select(null),
-                                trailing: widget.selected == null
+                                trailing: widget.selected == null && widget.automaticSource == Source.global
                                     ? const Icon(Icons.check_rounded)
                                     : null,
+                              ),
+                              ListTile(
+                                key: const ValueKey('china-auto'),
+                                leading: const Icon(Icons.cell_tower_rounded),
+                                title: Text(context.t('中国大陆自动优选', 'China auto-select')),
+                                subtitle: Text(context.t('检测中国大陆节点的可用性', 'Test available mainland nodes')),
+                                onTap: () => _select(null, Source.mainland),
+                                trailing: widget.selected == null && widget.automaticSource == Source.mainland
+                                    ? const Icon(Icons.check_rounded) : null,
                               ),
                               ListTile(
                                 leading: const Icon(Icons.cloud_outlined),

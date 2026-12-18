@@ -11,6 +11,11 @@ final gaugeSpring = SpringDescription.withDampingRatio(
   stiffness: 380,
   ratio: .8,
 );
+final pageSpring = SpringDescription.withDampingRatio(
+  mass: 1,
+  stiffness: 800,
+  ratio: 1,
+);
 const directoryLoader = CircularProgressIndicator(strokeCap: StrokeCap.round);
 
 OutlinedBorder emblem(bool active) => RoundedRectangleBorder(

@@ -1,8 +1,7 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/physics.dart';
-
 import 'design.dart';
+import 'dock_selector.dart';
 import 'labels.dart';
 
 enum GlassStyle { aero, liquid }
@@ -29,62 +28,70 @@ class GlassNavigation extends StatefulWidget {
   State<GlassNavigation> createState() => _GlassNavigationState();
 }
 
-class _GlassNavigationState extends State<GlassNavigation>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _position = AnimationController.unbounded(
-    vsync: this,
-    value: widget.index.toDouble(),
-  );
+class _GlassNavigationState extends State<GlassNavigation> {
+  static final _aero = ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16);
+  static final _soft = ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8);
   ui.FragmentShader? _lens;
-  bool _reduced = false;
+  ui.ImageFilter? _refraction;
+  bool _needed = false;
+  bool _loading = false;
 
-  @override
-  void initState() {
-    super.initState();
-    if (ui.ImageFilter.isShaderFilterSupported) _loadLens();
+  void _syncLens() {
+    _needed =
+        widget.style == GlassStyle.liquid &&
+        MediaQuery.sizeOf(context).width < 860 &&
+        !MediaQuery.highContrastOf(context) &&
+        ui.ImageFilter.isShaderFilterSupported;
+    if (!_needed) {
+      _releaseLens();
+    } else if (_lens == null && !_loading) {
+      _loadLens();
+    }
+  }
+
+  void _releaseLens() {
+    _refraction = null;
+    _lens?.dispose();
+    _lens = null;
   }
 
   Future<void> _loadLens() async {
+    _loading = true;
     try {
       final program = await ui.FragmentProgram.fromAsset(
         'assets/shaders/liquid.frag',
       );
-      if (mounted) setState(() => _lens = program.fragmentShader());
+      if (!mounted || !_needed) return;
+      final lens = _lens = program.fragmentShader();
+      final filter = ui.ImageFilter.compose(
+        outer: ui.ImageFilter.shader(lens, filterQuality: FilterQuality.low),
+        inner: _soft,
+      );
+      setState(() => _refraction = filter);
     } on Exception {
-      // Drivers without runtime effects keep the clipped blur and edge lighting.
+      _releaseLens();
+    } on UnsupportedError {
+      _releaseLens();
+    } finally {
+      _loading = false;
     }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduced = context.reduce;
-    if (_reduced) _position.value = widget.index.toDouble();
+    _syncLens();
   }
 
   @override
   void didUpdateWidget(GlassNavigation oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.index == widget.index) return;
-    final target = widget.index.toDouble();
-    if (_reduced) {
-      _position.value = target;
-      return;
-    }
-    _position.animateWith(
-      SpringSimulation(
-        gaugeSpring,
-        _position.value,
-        target,
-        _position.velocity,
-      ),
-    );
+    if (oldWidget.style != widget.style) _syncLens();
   }
 
   @override
   void dispose() {
-    _position.dispose();
-    _lens?.dispose();
+    _releaseLens();
     super.dispose();
   }
 
@@ -93,30 +100,7 @@ class _GlassNavigationState extends State<GlassNavigation>
     final colors = context.colors;
     final liquid = widget.style == GlassStyle.liquid;
     final highContrast = MediaQuery.highContrastOf(context);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final labels = [
-      context.t('互联网', 'Internet'),
-      context.t('局域网', 'Local network'),
-      context.t('历史', 'History'),
-    ];
-    const icons = [
-      Icons.speed_rounded,
-      Icons.lan_rounded,
-      Icons.history_rounded,
-    ];
-    final blur = ui.ImageFilter.blur(
-      sigmaX: liquid ? 9 : 16,
-      sigmaY: liquid ? 9 : 16,
-    );
-    final filter = liquid && _lens != null
-        ? ui.ImageFilter.compose(
-            outer: ui.ImageFilter.shader(
-              _lens!,
-              filterQuality: FilterQuality.low,
-            ),
-            inner: blur,
-          )
-        : blur;
+    final filter = liquid ? _refraction ?? _soft : _aero;
     final surface = colors.surfaceContainerHigh;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 464),
@@ -135,7 +119,7 @@ class _GlassNavigationState extends State<GlassNavigation>
           borderRadius: BorderRadius.circular(48),
           child: BackdropFilter(
             filter: filter,
-            enabled: !highContrast,
+            enabled: !highContrast && MediaQuery.sizeOf(context).width < 860,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -175,147 +159,11 @@ class _GlassNavigationState extends State<GlassNavigation>
               ),
               child: Padding(
                 padding: const EdgeInsets.all(5),
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final width = box.maxWidth / 3;
-                    final large =
-                        MediaQuery.textScalerOf(context).scale(12) > 16 ||
-                        width < 86;
-                    return SizedBox(
-                      height: large ? 54 : 58,
-                      child: Stack(
-                        children: [
-                          AnimatedBuilder(
-                            animation: _position,
-                            builder: (context, _) {
-                              final p = _position.value.clamp(0.0, 2.0);
-                              final stretch = liquid
-                                  ? (_position.velocity.abs() * .012).clamp(
-                                      0,
-                                      .13,
-                                    )
-                                  : 0.0;
-                              final side = width * stretch / 2;
-                              return Positioned(
-                                left: ((rtl ? 2 - p : p) * width - side).clamp(
-                                  0.0,
-                                  box.maxWidth - width - 2 * side,
-                                ),
-                                width: width + 2 * side,
-                                top: 1 + side * .32,
-                                bottom: 1 + side * .32,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(32),
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Color.alphaBlend(
-                                          Colors.white.withValues(
-                                            alpha: liquid ? .17 : .06,
-                                          ),
-                                          colors.primary,
-                                        ),
-                                        colors.primary,
-                                      ],
-                                    ),
-                                    border: Border.all(
-                                      color: colors.onPrimary.withValues(
-                                        alpha: liquid ? .32 : .10,
-                                      ),
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: colors.primary.withValues(
-                                          alpha: .19,
-                                        ),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          Row(
-                            children: [
-                              for (int i = 0; i < 3; i++)
-                                Expanded(
-                                  child: Semantics(
-                                    selected: widget.index == i,
-                                    button: true,
-                                    label: labels[i],
-                                    excludeSemantics: true,
-                                    onTap: () => widget.onSelect(i),
-                                    child: Tooltip(
-                                      message: labels[i],
-                                      child: Material(
-                                        type: MaterialType.transparency,
-                                        child: InkWell(
-                                          key: ValueKey('tab-$i'),
-                                          customBorder: const StadiumBorder(),
-                                          onTap: () => widget.onSelect(i),
-                                          child: Center(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Badge(
-                                                  isLabelVisible:
-                                                      widget.busy == i,
-                                                  backgroundColor: colors.error,
-                                                  child: Icon(
-                                                    icons[i],
-                                                    size: 23,
-                                                    color: widget.index == i
-                                                        ? colors.onPrimary
-                                                        : colors.onSurface,
-                                                  ),
-                                                ),
-                                                if (!large)
-                                                  Padding(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 7,
-                                                        ),
-                                                    child: FittedBox(
-                                                      fit: BoxFit.scaleDown,
-                                                      child: Text(
-                                                        labels[i],
-                                                        maxLines: 1,
-                                                        style: context
-                                                            .type
-                                                            .labelMedium
-                                                            ?.copyWith(
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w700,
-                                                              color:
-                                                                  widget.index ==
-                                                                      i
-                                                                  ? colors
-                                                                        .onPrimary
-                                                                  : colors
-                                                                        .onSurface,
-                                                            ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+                child: DockSelector(
+                  index: widget.index,
+                  busy: widget.busy,
+                  liquid: liquid,
+                  onSelect: widget.onSelect,
                 ),
               ),
             ),

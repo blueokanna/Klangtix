@@ -1,5 +1,5 @@
+import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:klangtix/src/network/model.dart';
@@ -49,7 +49,11 @@ void main() {
       await req.response.close();
     });
     await endpoint.ping();
-    await endpoint.upload(Uint8List(500));
+    await endpoint.upload(500);
+    await Future.wait([
+      endpoint.upload(2 * 1024 * 1024),
+      endpoint.upload(131073),
+    ]);
     final id = requests.first.queryParameters['guid'];
     expect(
       id,
@@ -72,7 +76,7 @@ void main() {
       await req.response.close();
     });
     await expectLater(
-      endpoint.upload(Uint8List(100)),
+      endpoint.upload(100),
       throwsA(
         isA<MeasurementException>().having(
           (e) => e.reason,
@@ -82,6 +86,128 @@ void main() {
       ),
     );
   });
+  test(
+    'mainland v3 counts a bounded prefix and requires exact upload size',
+    () async {
+      final v3 = Endpoint(
+        Node.parse(
+          'node.example.speedtest.cn:51090',
+          source: Source.mainland,
+          city: '绥化',
+          operator: '广电',
+        )!,
+        client: _LocalClient(server.port),
+      );
+      addTearDown(v3.close);
+      server.listen((req) async {
+        final bytes = await req.fold<int>(
+          0,
+          (total, data) => total + data.length,
+        );
+        if (req.uri.path == '/hello') {
+          req.response.write('hello v3.5.5');
+        } else if (req.uri.path == '/download') {
+          req.response.headers.contentType = ContentType.binary;
+          req.response.contentLength = 10 * 1024 * 1024;
+          req.response.bufferOutput = false;
+          req.response.add(List.filled(8192, 42));
+          await req.response.flush();
+          return;
+        } else {
+          req.response.write(
+            'upload size:${bytes == 4096 ? bytes : bytes - 1}',
+          );
+        }
+        await req.response.close();
+      });
+      await v3.ping();
+      var total = 0;
+      await v3
+          .download(4096, (count) => total += count)
+          .timeout(const Duration(seconds: 3));
+      expect(total, 4096);
+      await v3.upload(4096);
+      await expectLater(v3.upload(8192), throwsA(isA<MeasurementException>()));
+    },
+  );
+  test(
+    'closing a mainland probe interrupts a stalled fixed-length body',
+    () async {
+      final v3 = Endpoint(
+        Node.parse(
+          'node.example.speedtest.cn:51090',
+          source: Source.mainland,
+          city: '绥化',
+          operator: '广电',
+        )!,
+        client: _LocalClient(server.port),
+      );
+      addTearDown(v3.close);
+      server.listen((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/hello') {
+          req.response.write('hello v3.5.5');
+          await req.response.close();
+          return;
+        }
+        req.response.headers.contentType = ContentType.binary;
+        req.response.contentLength = 10 * 1024 * 1024;
+        req.response.bufferOutput = false;
+        req.response.add([42]);
+        await req.response.flush();
+      });
+      await v3.ping();
+      final stalled = Completer<void>();
+      var total = 0;
+      final transfers = List.generate(2, (_) {
+        final download = v3.download(4096, (n) {
+          total += n;
+          if (total == 2) stalled.complete();
+        });
+        return expectLater(
+          download.timeout(const Duration(seconds: 3)),
+          throwsA(anyOf(isA<MeasurementException>(), isA<SocketException>())),
+        );
+      });
+      await stalled.future.timeout(const Duration(seconds: 2));
+      await Future<void>.delayed(Duration.zero);
+      v3.close();
+      await Future.wait(transfers);
+      expect(total, 2);
+    },
+  );
+  test(
+    'an unlisted v3 host cannot opt into mainland length or receipt exceptions',
+    () async {
+      server.listen((req) async {
+        await req.drain<void>();
+        if (req.uri.path == '/hello') {
+          req.response.write('hello v3.5.5');
+        } else if (req.uri.path == '/upload') {
+          req.response.write('upload size:4096');
+        } else {
+          req.response.headers.contentType = ContentType.binary;
+          req.response.contentLength = 10 * 1024 * 1024;
+          req.response.bufferOutput = false;
+          req.response.add(List.filled(4096, 42));
+          await req.response.flush();
+          return;
+        }
+        await req.response.close();
+      });
+      await endpoint.ping();
+      await expectLater(
+        endpoint.upload(4096),
+        throwsA(isA<MeasurementException>()),
+      );
+      var total = 0;
+      await expectLater(
+        endpoint.download(4096, (n) => total += n),
+        throwsA(isA<MeasurementException>()),
+      );
+      expect(total, 0);
+    },
+  );
   test('a portal page is never counted as throughput', () async {
     server.listen((req) async {
       req.response.headers.contentType = ContentType.html;

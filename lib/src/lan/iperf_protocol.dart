@@ -9,6 +9,7 @@ const _createStreams = 10;
 const _exchangeResults = 13;
 const _displayResults = 14;
 const _done = 16;
+const _accessDenied = 0xff; // ACCESS_DENIED is signed -1 on the wire.
 const _cookieSize = 37;
 const _maxJson = 8192;
 
@@ -199,6 +200,9 @@ class _Channel {
 
   Future<void> expect(int state) async {
     final actual = (await read(1)).single;
+    if (state == _paramExchange && actual == _accessDenied) {
+      throw const SocketException('iperf3 server is busy');
+    }
     if (actual != state) {
       throw FormatException('Expected iperf3 state $state, received $actual');
     }

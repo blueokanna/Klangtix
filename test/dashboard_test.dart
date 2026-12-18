@@ -9,8 +9,10 @@ import 'package:klangtix/src/ui/design.dart';
 
 class _Session extends SpeedSession {
   final streams = <StreamController<Reading>>[];
+  late RunOptions lastRun;
   @override
   Stream<Reading> start(RunOptions options) {
+    lastRun = options;
     final controller = StreamController<Reading>(sync: true);
     streams.add(controller);
     return controller.stream;
@@ -18,6 +20,100 @@ class _Session extends SpeedSession {
 }
 
 void main() {
+  testWidgets('China selection survives profile and color changes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 890);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final model = Dashboard()
+      ..configure(RunOptions(node: Node.parse('a.example.org:8080')));
+    addTearDown(model.dispose);
+    await tester.pumpWidget(Klangtix(dashboard: model));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nodes')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('china-auto')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Saver'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    final material = find.byType(MaterialApp);
+    final original = tester
+        .widget<MaterialApp>(material)
+        .theme!
+        .colorScheme
+        .primary;
+    await tester.tap(find.byKey(const ValueKey('appearance')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.text('Indigo')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<MaterialApp>(material).theme!.colorScheme.primary,
+      isNot(original),
+    );
+    expect(model.options.node, isNull);
+    expect(model.options.automaticSource, Source.mainland);
+    expect(model.options.profile, Profile.saver);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('mainland failover clears both traces and only remembers the successful node', () async {
+    final session = _Session();
+    final model = Dashboard(session: session)
+      ..configure(const RunOptions(automaticSource: Source.mainland))
+      ..start();
+    addTearDown(model.dispose);
+    final first = Node.parse(
+      'first.example.org',
+      source: Source.mainland,
+      city: '苏州',
+      operator: '教育网',
+    )!;
+    final second = Node.parse(
+      'second.example.org',
+      source: Source.mainland,
+      city: '绥化',
+      operator: '广电',
+    )!;
+    const sample = Transfer(1000000, Duration(seconds: 1), 8);
+    final events = session.streams.single;
+    events.add(Reading(Phase.download, node: first, download: sample));
+    events.add(
+      Reading(Phase.upload, node: first, download: sample, upload: sample),
+    );
+    expect(model.down, [8]);
+    expect(model.up, [8]);
+    events.add(Reading(Phase.selecting, node: second));
+    expect(model.down, isEmpty);
+    expect(model.up, isEmpty);
+    events.add(
+      Reading(
+        Phase.done,
+        node: second,
+        latency: Latency.from([2, 3, 4]),
+        download: sample,
+        upload: sample,
+        progress: 1,
+      ),
+    );
+    await events.close();
+    model.start();
+    expect(session.lastRun.preferredNode, second);
+    expect(session.lastRun.node, isNull);
+    model.stop();
+    await session.streams.last.close();
+    model.clearHistory();
+    model.start();
+    expect(session.lastRun.preferredNode, isNull);
+    model.stop();
+    await session.streams.last.close();
+  });
+
   testWidgets('start, stop, restart and discard stale samples', (tester) async {
     final session = _Session();
     final model = Dashboard(session: session);
@@ -94,7 +190,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(settings);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('节流'));
+    await tester.tap(find.text('省流量'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('应用设置'));
     await tester.tap(find.text('应用设置'));

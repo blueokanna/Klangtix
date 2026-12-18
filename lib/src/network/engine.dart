@@ -2,19 +2,29 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
-import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
 
 import 'directory.dart';
 import 'model.dart';
+import 'probe.dart';
 import 'transport.dart';
 
 typedef Publish = void Function(Reading);
 
 class Measurement {
-  Measurement(this.options, this.publish, {this.connect = Endpoint.new});
+  Measurement(
+    this.options,
+    this.publish, {
+    this.connect = Endpoint.new,
+    this.automaticNodes,
+  });
   final RunOptions options;
   final Publish publish;
   final Endpoint Function(Node) connect;
+  final List<Node>? automaticNodes;
+  int _downloadRemaining = 0;
+  int _uploadRemaining = 0;
   Reading _last = const Reading(Phase.selecting);
 
   void _emit(Reading reading) {
@@ -22,18 +32,18 @@ class Measurement {
     publish(reading);
   }
 
-  Future<Endpoint> _select() async {
-    final selected = options.node;
-    if (selected != null) {
-      final endpoint = connect(selected);
-      try {
-        await endpoint.ping().timeout(const Duration(seconds: 6));
-        return endpoint;
-      } catch (_) {
-        endpoint.close();
-        rethrow;
-      }
+  Future<Endpoint> _warmUp(Node node) async {
+    final endpoint = connect(node);
+    try {
+      await endpoint.ping().timeout(const Duration(seconds: 6));
+      return endpoint;
+    } catch (_) {
+      endpoint.close();
+      rethrow;
     }
+  }
+
+  Future<Endpoint> _selectGlobal() async {
     List<Node> nearby = [];
     final directory = DirectoryClient();
     try {
@@ -41,7 +51,7 @@ class Measurement {
           .search('', limit: 8)
           .timeout(const Duration(seconds: 3));
     } on Exception {
-      // The anycast endpoint can operate independently of directory availability.
+      // Cloudflare remains available when the remote directory is unavailable.
     } finally {
       directory.cancel();
     }
@@ -69,32 +79,40 @@ class Measurement {
   }
 
   Future<void> run() async {
-    Endpoint? active;
     try {
+      _downloadRemaining = options.profile.bytes;
+      _uploadRemaining = options.profile.bytes;
       _emit(Reading(Phase.selecting, node: options.node));
-      final endpoint = active = await _select();
-      final node = endpoint.node;
-      final samples = <double>[];
-      for (int i = 0; i < 5; i++) {
-        _emit(Reading(Phase.latency, node: node, progress: .05 + i * .02));
-        samples.add(await endpoint.ping().timeout(const Duration(seconds: 3)));
+      final selected = options.node;
+      if (selected != null || options.automaticSource != Source.mainland) {
+        await _runCandidate(
+          selected == null ? await _selectGlobal() : await _warmUp(selected),
+        );
+        return;
       }
-      final latency = Latency.from(samples);
-      final down = await _measure(endpoint, latency);
-      endpoint.close();
-      final uploadEndpoint = active = connect(node);
-      uploadEndpoint.sessionId = endpoint.sessionId;
-      final up = await _measure(uploadEndpoint, latency, download: down);
-      _emit(
-        Reading(
-          Phase.done,
-          node: node,
-          latency: latency,
-          download: down,
-          upload: up,
-          progress: 1,
-        ),
+      final verified = await probeMainland(
+        automaticNodes ?? const [],
+        preferred: options.preferredNode,
+        connect: connect,
       );
+      if (verified.isEmpty) throw const MeasurementException(Failure.noNodes);
+      for (final candidate in verified) {
+        _emit(Reading(Phase.selecting, node: candidate.node));
+        try {
+          await _runCandidate(await _warmUp(candidate.node));
+          return;
+        } on Exception catch (error) {
+          if (candidate == verified.last ||
+              _downloadRemaining == 0 ||
+              _uploadRemaining == 0 ||
+              !(error is MeasurementException ||
+                  error is IOException ||
+                  error is TimeoutException ||
+                  error is FormatException)) {
+            rethrow;
+          }
+        }
+      }
     } on MeasurementException catch (e) {
       _emit(_last.end(Phase.failed, e));
     } on TimeoutException {
@@ -112,6 +130,35 @@ class Measurement {
       _emit(
         _last.end(Phase.failed, const MeasurementException(Failure.offline)),
       );
+    }
+  }
+
+  Future<void> _runCandidate(Endpoint endpoint) async {
+    final node = endpoint.node;
+    Endpoint? active = endpoint;
+    try {
+      final samples = <double>[];
+      for (int i = 0; i < 5; i++) {
+        _emit(Reading(Phase.latency, node: node, progress: .05 + i * .02));
+        samples.add(await endpoint.ping().timeout(const Duration(seconds: 3)));
+      }
+      final latency = Latency.from(samples);
+      final down = await _measure(endpoint, latency);
+      endpoint.close();
+      active = null;
+      final uploadEndpoint = active = connect(node);
+      uploadEndpoint.sessionId = endpoint.sessionId;
+      final up = await _measure(uploadEndpoint, latency, download: down);
+      _emit(
+        Reading(
+          Phase.done,
+          node: node,
+          latency: latency,
+          download: down,
+          upload: up,
+          progress: 1,
+        ),
+      );
     } finally {
       active?.close();
     }
@@ -125,9 +172,8 @@ class Measurement {
     final uploading = download != null;
     final phase = uploading ? Phase.upload : Phase.download;
     final limit = Duration(seconds: options.profile.seconds);
-    final budget = options.profile.bytes;
-    final body = uploading ? _payload() : null;
-    int reserved = 0, bytes = 0, previousBytes = 0, previousMicros = 0;
+    final budget = uploading ? _uploadRemaining : _downloadRemaining;
+    int bytes = 0, previousBytes = 0, previousMicros = 0;
     int completed = 0, dropped = 0;
     bool sealed = false;
     final timer = Stopwatch()..start();
@@ -162,14 +208,23 @@ class Measurement {
       (_) => report(),
     );
     Future<void> lane() async {
-      final minimum = uploading ? 4096 : 65536;
+      final minimum = uploading ? 4096 : endpoint.initialDownloadSize;
       int size = minimum;
-      while (!sealed && reserved < budget && timer.elapsed < limit) {
-        final target = min(size, budget - reserved);
-        reserved += target;
+      while (!sealed && timer.elapsed < limit) {
+        final target = min(
+          size,
+          uploading ? _uploadRemaining : _downloadRemaining,
+        );
+        if (target == 0) break;
+        // A failed lane or candidate must never reclaim a reserved block.
+        if (uploading) {
+          _uploadRemaining -= target;
+        } else {
+          _downloadRemaining -= target;
+        }
         final started = timer.elapsedMicroseconds;
-        if (body != null) {
-          await endpoint.upload(Uint8List.sublistView(body, 0, target));
+        if (uploading) {
+          await endpoint.upload(target);
           if (!sealed) bytes += target;
         } else {
           await endpoint.download(target, (n) {
@@ -180,7 +235,7 @@ class Measurement {
         final duration = timer.elapsedMicroseconds - started;
         if (duration < 400000) {
           final factor = duration < 150000 ? 4 : 2;
-          size = min(size * factor, body?.length ?? 16 * 1024 * 1024);
+          size = min(size * factor, max(minimum, 2 * 1024 * 1024));
         }
         if (duration > 1000000) size = max(size ~/ 2, minimum);
       }
@@ -229,34 +284,29 @@ class Measurement {
       tick.cancel();
     }
   }
-
-  Uint8List _payload() {
-    final random = Random();
-    final words = Uint32List(512 * 1024);
-    for (int i = 0; i < words.length; i++) {
-      words[i] = random.nextInt(1 << 32);
-    }
-    return words.buffer.asUint8List();
-  }
 }
 
-Future<void> _worker((RunOptions, SendPort) input) async {
-  await Measurement(input.$1, input.$2.send).run();
+Future<void> _worker((RunOptions, SendPort, List<Node>?) input) async {
+  await Measurement(input.$1, input.$2.send, automaticNodes: input.$3).run();
 }
 
 class SpeedSession {
+  SpeedSession({AssetTextLoader? loadAsset})
+    : _loadAsset = loadAsset ?? rootBundle.loadString;
+  final AssetTextLoader _loadAsset;
+
   Stream<Reading> start(RunOptions options) {
-    final events = ReceivePort();
+    ReceivePort? events;
     Isolate? worker;
     bool closed = false;
     void release() {
       closed = true;
-      events.close();
+      events?.close();
       worker?.kill(priority: Isolate.immediate);
     }
 
     late final StreamController<Reading> output;
-    void finish(Reading reading) {
+    void forward(Reading reading) {
       if (closed) return;
       output.add(reading);
       if (!reading.running) {
@@ -272,18 +322,40 @@ class SpeedSession {
     output = StreamController<Reading>(
       onCancel: release,
       onListen: () async {
-        events.listen((data) => finish(data is Reading ? data : unexpected));
+        List<Node>? nodes;
+        if (options.node == null &&
+            options.automaticSource == Source.mainland) {
+          try {
+            nodes = await loadBundledNodes(Source.mainland, _loadAsset);
+          } catch (_) {
+            forward(
+              const Reading(
+                Phase.failed,
+                error: MeasurementException(Failure.invalidData),
+              ),
+            );
+            return;
+          }
+          if (closed) return;
+        }
+        // Keep readings and exit notifications ordered on the same port.
+        final port = events = ReceivePort();
+        port.listen((data) => forward(data is Reading ? data : unexpected));
         try {
-          worker = await Isolate.spawn(
+          final spawned = await Isolate.spawn(
             _worker,
-            (options, events.sendPort),
-            onError: events.sendPort,
-            onExit: events.sendPort,
+            (options, port.sendPort, nodes),
+            onError: port.sendPort,
+            onExit: port.sendPort,
             debugName: 'Klangtix measurement',
           );
-          if (closed) release();
+          if (closed) {
+            spawned.kill(priority: Isolate.immediate);
+          } else {
+            worker = spawned;
+          }
         } on IsolateSpawnException {
-          finish(unexpected);
+          forward(unexpected);
         }
       },
     );

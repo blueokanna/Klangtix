@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../payload.dart';
 import 'model.dart';
 
 bool routable(InternetAddress address) {
@@ -74,16 +75,18 @@ HttpClient publicClient() {
 Future<HttpClientResponse> request(
   HttpClient client,
   Uri uri, {
-  Uint8List? body,
+  int? uploadSize,
 }) async {
-  final req = await client.openUrl(body == null ? 'GET' : 'POST', uri);
+  final req = await client.openUrl(uploadSize == null ? 'GET' : 'POST', uri);
   req.followRedirects = false;
   req.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
   req.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
-  if (body != null) {
+  if (uploadSize != null) {
     req.headers.contentType = ContentType.binary;
-    req.contentLength = body.length;
-    req.add(body);
+    req.contentLength = uploadSize;
+    req.bufferOutput = false;
+    req.done.ignore();
+    await req.addStream(payloadBytes(uploadSize));
   }
   final response = await req.close();
   if (response.statusCode != 200) {
@@ -126,6 +129,12 @@ class Endpoint {
 
   String sessionId = _uuid();
   bool get _edge => node.source == Source.cloudflare;
+  bool get _domestic =>
+      node.source == Source.mainland &&
+      node.host.split(':').first.endsWith('.speedtest.cn');
+  static const _fixedSize = 10 * 1024 * 1024;
+  bool _fixedDownload = false;
+  int get initialDownloadSize => _fixedDownload ? _fixedSize : 65536;
   Uri _uri(String path, [int? size]) => Uri.https(node.host, path, {
     'nocache': _uuid(),
     if (!_edge) 'guid': sessionId,
@@ -142,6 +151,8 @@ class Endpoint {
     if (_edge ? text.isNotEmpty : !text.toLowerCase().startsWith('hello')) {
       throw const MeasurementException(Failure.invalidData);
     }
+    _fixedDownload =
+        _domestic && RegExp(r'^hello v3\.\d+\.\d+$').hasMatch(text);
     return timer.elapsedMicroseconds / 1000;
   }
 
@@ -150,35 +161,76 @@ class Endpoint {
       _client,
       _uri(_edge ? '/__down' : '/download', size),
     );
-    if (response.contentLength != size ||
+    // Some mainland v3 servers always send 10 MiB, even for a 4 KiB probe.
+    final prefix =
+        _fixedDownload &&
+        size < _fixedSize &&
+        response.contentLength == _fixedSize;
+    if ((!prefix && response.contentLength != size) ||
         response.headers.contentType?.mimeType != 'application/octet-stream') {
       throw const MeasurementException(Failure.invalidData);
     }
     int received = 0;
-    await for (final chunk in response) {
-      received += chunk.length;
-      if (received > size) {
-        throw const MeasurementException(Failure.invalidData);
+    if (prefix) {
+      // Cancelling an HTTP response may drain the remaining body for reuse.
+      final socket = await response.detachSocket();
+      if (_closed) {
+        socket.destroy();
+        throw const SocketException.closed();
       }
-      count(chunk.length);
+      _prefixSockets.add(socket);
+      try {
+        await for (final chunk in socket) {
+          final used = min(chunk.length, size - received);
+          received += used;
+          count(used);
+          if (received == size) break;
+        }
+      } finally {
+        if (_prefixSockets.remove(socket)) socket.destroy();
+      }
+    } else {
+      await for (final chunk in response) {
+        received += chunk.length;
+        if (received > size) {
+          throw const MeasurementException(Failure.invalidData);
+        }
+        count(chunk.length);
+      }
     }
     if (received != size) throw const MeasurementException(Failure.invalidData);
   }
 
-  Future<void> upload(Uint8List body) async {
+  Future<void> upload(int size) async {
+    RangeError.checkValueInInterval(size, 1, 2 * 1024 * 1024, 'size');
     final response = await request(
       _client,
       _uri(_edge ? '/__up' : '/upload'),
-      body: body,
+      uploadSize: size,
     );
     final reply = await readText(response);
     final ack = _edge
         ? response.headers.value('cf-meta-upload-bytes')
+        : _domestic && reply.startsWith('upload size:')
+        ? RegExp(r'^upload size:(\d+)$').firstMatch(reply)?.group(1)
         : RegExp(r'^size=(\d+)$').firstMatch(reply)?.group(1);
-    if (int.tryParse(ack ?? '') != body.length) {
+    if (int.tryParse(ack ?? '') != size) {
       throw const MeasurementException(Failure.invalidData);
     }
   }
 
-  void close() => _client.close(force: true);
+  bool _closed = false;
+  final _prefixSockets = <Socket>{};
+
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    // destroy() can synchronously resume the download's finally block.
+    while (_prefixSockets.isNotEmpty) {
+      final socket = _prefixSockets.first;
+      _prefixSockets.remove(socket);
+      socket.destroy();
+    }
+    _client.close(force: true);
+  }
 }

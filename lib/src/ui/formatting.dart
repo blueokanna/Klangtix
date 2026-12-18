@@ -1,8 +1,20 @@
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 
 import 'design.dart';
 
 final _formats = <(String, int), NumberFormat>{};
+
+// Keep offsets unchanged and leave active IME composition intact.
+final networkDigits = TextInputFormatter.withFunction((_, value) {
+  if (!value.composing.isCollapsed) return value;
+  final text = value.text.replaceAllMapped(RegExp(r'[٠-٩۰-۹０-９．]'), (match) {
+    final code = match[0]!.codeUnitAt(0);
+    if (code == 0xff0e) return '.';
+    return String.fromCharCode(0x30 + (code & 0xf));
+  });
+  return value.copyWith(text: text);
+});
 
 extension ReadingFormat on BuildContext {
   String metric(double? value, {int? digits}) {

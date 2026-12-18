@@ -5,6 +5,20 @@ import 'dart:io';
 import 'model.dart';
 import 'transport.dart';
 
+typedef AssetTextLoader = Future<String> Function(String asset);
+
+Future<List<Node>> loadBundledNodes(
+  Source source,
+  AssetTextLoader load,
+) async {
+  final asset = switch (source) {
+    Source.mainland => 'assets/nodes/cn.json',
+    Source.regional => 'assets/nodes/regional.json',
+    _ => throw ArgumentError.value(source, 'source'),
+  };
+  return parseDirectory(await load(asset), source);
+}
+
 List<Node> parseDirectory(String text, Source source) {
   final payload = jsonDecode(text);
   if (payload is! List) throw const MeasurementException(Failure.invalidData);

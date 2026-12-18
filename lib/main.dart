@@ -56,11 +56,14 @@ class _KlangtixState extends State<Klangtix> with WidgetsBindingObserver {
 
   late final Dashboard dashboard = widget.dashboard ?? Dashboard();
   Locale? locale;
-  final _themes = <(Brightness, Locale), ThemeData>{};
-  ThemeData _theme(Brightness brightness, Locale current) =>
-      _themes.putIfAbsent((brightness, current), () {
+  Palette palette = Palette.jade;
+  final _themes = <Brightness, ThemeData>{};
+  (Locale, Palette, bool)? _themeKey;
+  ThemeData _theme(Brightness brightness, Locale current, bool contrast) =>
+      _themes.putIfAbsent(brightness, () {
         final scheme = ColorScheme.fromSeed(
-          seedColor: const Color(0xff006d59),
+          seedColor: palette.color,
+          contrastLevel: contrast ? 1 : 0,
           brightness: brightness,
           dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
         );
@@ -71,6 +74,16 @@ class _KlangtixState extends State<Klangtix> with WidgetsBindingObserver {
             scaffoldBackgroundColor: scheme.surface,
             fontFamily: 'Noto Sans',
             fontFamilyFallback: fontFallback(current),
+            chipTheme: ChipThemeData(
+              selectedColor: scheme.secondaryContainer,
+              side: WidgetStateBorderSide.resolveWith((states) => states.contains(WidgetState.selected) ? BorderSide.none : BorderSide(color: scheme.outline)),
+              shape: WidgetStateOutlinedBorder.resolveWith((states) => RoundedRectangleBorder(borderRadius: BorderRadius.circular(states.contains(WidgetState.selected) ? 14 : 26))),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            ),
+            segmentedButtonTheme: SegmentedButtonThemeData(style: ButtonStyle(
+              minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+              shape: WidgetStateProperty.resolveWith((states) => RoundedRectangleBorder(borderRadius: BorderRadius.circular(states.contains(WidgetState.pressed) ? 14 : 26))),
+            )),
             bottomSheetTheme: BottomSheetThemeData(
               backgroundColor: scheme.surfaceContainerLow,
               shape: const RoundedRectangleBorder(
@@ -119,11 +132,17 @@ class _KlangtixState extends State<Klangtix> with WidgetsBindingObserver {
           WidgetsBinding.instance.platformDispatcher.locales,
           appLocales,
         );
+    final contrast = MediaQuery.maybeHighContrastOf(context) ?? false;
+    final key = (current, palette, contrast);
+    if (key != _themeKey) {
+      _themes.clear();
+      _themeKey = key;
+    }
     return MaterialApp(
       title: 'Klangtix',
       debugShowCheckedModeBanner: false,
-      theme: _theme(Brightness.light, current),
-      darkTheme: _theme(Brightness.dark, current),
+      theme: _theme(Brightness.light, current, contrast),
+      darkTheme: _theme(Brightness.dark, current, contrast),
       themeMode: mode,
       themeAnimationDuration:
           MediaQuery.maybeDisableAnimationsOf(context) == true
@@ -137,6 +156,8 @@ class _KlangtixState extends State<Klangtix> with WidgetsBindingObserver {
       home: AppShell(
         dashboard: dashboard,
         mode: mode,
+        palette: palette,
+        onPalette: (value) => setState(() => palette = value),
         locale: locale,
         onLocale: (value) => setState(() => locale = value),
         onTheme: (value) => setState(() => mode = value),

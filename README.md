@@ -2,11 +2,19 @@
 
 English · [简体中文](README.zh-CN.md) · [PolyForm Shield 1.0.0](LICENSE)
 
-Klangtix measures HTTPS throughput, request latency and jitter between a native device and a selected public endpoint. It ships Flutter hosts for Windows, macOS, Linux, Android, iOS and HarmonyOS. The measurement worker uses native sockets and Dart isolates. There is no Web target.
+Klangtix measures public HTTPS performance, local network throughput and Wi-Fi link quality. It includes Flutter hosts for Windows, macOS, Linux, Android, iOS and HarmonyOS. Network operations run in dedicated Dart isolates. A native Rust module measures gateway round trips. The project has no standalone Flutter Web target.
 
-![Klangtix displaying a completed Cloudflare test in the Windows runner](docs/images/desktop-dark.png)
+![A completed public HTTPS test in the native Windows runner](docs/images/desktop-dark.png)
 
-[Compact layout in English, light theme](docs/images/compact-light.png) · Both images show the same live run rendered on Windows. The compact view uses a 390 × 650 logical-pixel viewport. The numbers describe that route at the time of the test.
+[Android home screen](docs/images/compact-light.png) · [ktix in Simplified Chinese](docs/images/ktix-zh.png) · [ktix in German](docs/images/ktix-de.png)
+
+The Android screenshots came from an emulator. The two ktix views show the same measurement before and after a language change. `10.0.2.2` reaches the emulator host. No Wi-Fi rates were available on the virtual interface.
+
+| Measurement | Open | Peer requirements |
+| --- | --- | --- |
+| Negotiated Wi-Fi rates and gateway round trips | Local network → ktix | No test server required. The gateway must answer ICMP for a latency reading. |
+| Delivered throughput between devices | Local network → OpenSpeedTest or iperf3 | A compatible service on a trusted LAN. A second copy of Klangtix can host the service. |
+| Public download, upload, HTTP latency and jitter | Internet → Choose node | A public endpoint that passes HTTPS protocol validation. |
 
 ## Run a measurement
 
@@ -29,12 +37,21 @@ Download and upload run sequentially. Each ends when its time or payload budget 
 | --- | --- |
 | Automatic | Request up to eight nearby candidates from Speedtest.net. Warm up Cloudflare and up to four returned endpoints in parallel, then choose the lowest successful second HTTP timing. If discovery times out, Cloudflare remains eligible. |
 | Global | Search the Speedtest.net HTTPS directory by city, country or provider. The client requests up to 100 results per query. An empty query requests nearby servers. |
+| China auto-select | Check mainland candidates from the local snapshot, including the most recent successful mainland host still in session history. Validate both directions before ranking. |
 | Mainland CN | Search 33 bundled candidates by city, province, operator, host or ID. |
 | Asia Pacific | Search 132 bundled candidates from Hong Kong, Japan, Singapore and Taiwan. Multiple space-separated terms must all match the record. |
 | Cloudflare | Connect directly to `speed.cloudflare.com`. Anycast routing determines the serving location. |
 | Custom | Enter an authorized public DNS name, optionally followed by a port. The endpoint must implement the compatible HTTPS protocol below. |
 
 The two bundled lists work without a directory request when selected. Opening the Global tab starts a lookup. Its search field waits 500 ms after input and discards obsolete responses. A manually selected node stays fixed for the run. A low-latency handshake cannot guarantee usable bulk transfer. Coverage depends on the provider, current routing, network policy and server capacity. The directory counts describe candidates, with no guarantee of current availability.
+
+### Mainland selection and fallback
+
+**China auto-select** works from the [bundled snapshot](assets/nodes/cn.json). It can run without the global directory. The [selector](lib/src/network/probe.dart) checks up to eight distinct hosts in pairs, with a six-second limit per host and a ten-second discovery deadline. The prior successful host, Kunshan and a Suihua candidate provide starting points. Additional candidates favor different regions, carriers and cities. Each host must pass the same live checks, even if it succeeded earlier.
+
+The client warms up the connection, times a second HTTP request, reads 4 KiB of binary data and requires an exact 4 KiB upload receipt. These checks add up to 64 KiB of **counted** payload outside the profile. Actual wire traffic can be higher, particularly when a server sends a fixed-size response. Two successful candidates end discovery. A verified previous host takes precedence, then HTTP timing determines order.
+
+If a measurement fails while both directions still have a payload allowance, the worker can try the second verified host once. It clears the trace, repeats latency sampling and charges all reservations against the original direction budgets. Only the successful route enters history. A fixed endpoint never changes automatically. If all candidates fail, try the **Mainland CN** list, filter by provider or city, and check certificate validity and outbound port policy on the current network.
 
 ### Transport contract
 
@@ -48,18 +65,65 @@ The [transport](lib/src/network/transport.dart) accepts ASCII DNS names with por
 
 `N` is the requested or transmitted byte count. Each request carries a fresh `nocache` UUID. Compatible servers also receive one random UUID v4 as `guid` for the run. The client checks `Content-Length` and `application/octet-stream` before counting download chunks. Uploads use locally generated pseudorandom bytes and count only after an exact acknowledgement. Control responses are limited to 4 KiB and the directory response to 1 MiB. An incompatible response, redirect or HTTP rejection fails the phase.
 
+Some bundled `*.speedtest.cn` endpoints identify themselves as v3 and respond to every sized request with a 10 MiB binary body. For this combination of host, handshake, MIME type and length, the client reads only the reserved prefix and destroys that socket immediately. The next request uses a new connection. This avoids draining the response for reuse. A mainland `upload size:N` receipt must match the transmitted length exactly. An HTML page, a truncated body or a mismatched receipt fails validation.
+
 ### How to read the results
 
 - **Latency** is the median of five HTTP round trips after warm-up. **Jitter** is the mean absolute difference between consecutive samples in acquisition order. Both values are in milliseconds. The timings include application and server work. They do not measure ICMP latency or packet loss.
 - **Mbps** uses decimal megabits per second. For each direction, divide eight times the counted bytes by elapsed microseconds. A monotonic clock includes connection setup within the phase and time spent waiting for replies. The dial samples approximately every 200 ms. The final average uses the entire phase, so a short peak has limited influence.
-- **Concurrency** is one or up to four streams. Each reserves its block from a shared budget before sending. Blocks start at 64 KiB down and 4 KiB up, growing to at most 16 MiB and 2 MiB respectively. A long request reduces the next block. The upload phase starts with a fresh connection pool to the same server.
+- **Concurrency** is one or up to four streams. Each reserves its block from a shared budget before sending. Ordinary blocks start at 64 KiB down and 4 KiB up, growing to at most 2 MiB in either direction. Fixed-body mainland v3 downloads reserve up to 10 MiB at a time. The upload phase starts with a fresh connection pool to the same server.
 - **Interruptions** can reduce throughput. If one stream disconnects, others can finish within the original budget. Its reservation is never reissued. The result records dropped streams. Losing every stream fails the phase. At the time limit, received download chunks still count, but an upload without a receipt contributes zero. A direction with zero counted bytes cannot complete.
 
 For repeatable comparisons, use the same access network and avoid concurrent large transfers. One stream exposes per-connection constraints. Parallel streams can better utilize long-distance paths. Server limits, radio conditions, VPNs and route changes all affect the result. The figures describe this HTTPS path and cannot certify a subscription rate.
 
+## ktix link diagnostics
+
+Open **Local network → ktix → Check link**. Leave the address blank to read the current Wi-Fi gateway or enter a private IPv4 address for a router you control. A manual address changes the echo destination only. Rates still describe the current radio interface. ktix requires no router installation and opens no listening port.
+
+- **Receive and transmit link rates** are negotiated physical rates in Mbps reported by the OS and driver. They may be asymmetric and change with signal quality, interference or power management. Encryption, contention and retransmissions consume airtime. A negotiated rate cannot predict delivered application throughput.
+- **Router latency** is the median of matching IPv4 ICMP Echo replies. The [Rust backend](rust/src/echo.rs) sends up to five requests, waits up to 450 ms per request and pauses about 120 ms between requests. The reply count is displayed alongside the median. A missing route, blocked echo or unavailable nonprivileged ICMP socket leaves the affected field blank. Five probes cannot establish a reliable packet loss rate.
+- **Delivered throughput** requires a peer that sends and receives data. If the router already hosts a compatible service, use its address directly. A wired computer on the same router is also suitable. The result then covers the path through the access point to that computer.
+
+| Host | Wi-Fi fields the OS may expose |
+| --- | --- |
+| Android 10 or later, Windows, HarmonyOS API 17 | Receive rate, transmit rate and gateway |
+| macOS, Linux with NetworkManager | Transmit rate and gateway, subject to service and driver support |
+| iOS, Android 7–9 | Wi-Fi route information and a gateway when available. Separate directional rates are unavailable. |
+
+## LAN clients and servers
+
+1. Connect both devices to a trusted LAN. On the serving device open **Local network**, choose a protocol, select **Server** and refresh the interface list. The default `127.0.0.1` is local to that device. For another device to connect, explicitly select a private IPv4 interface and start the listener.
+2. On the client select the same protocol and enter the listener's address and port. Ports must be in the range 1024–65535. Select 3, 5 or 10 seconds per direction. The app measures download first, then upload. Directions use the client's perspective. LAN runs are timed and may transfer more data than the public profiles allow.
+3. Stop the listener when finished. Switching tabs keeps the task active. Pausing or detaching the app stops it and releases the port. Only one public measurement, local session or ktix task can run at a time. For failed connections, check guest-network isolation, local network permissions and the firewall rule for the chosen private interface.
+
+**Network boundary.** The UI accepts IPv4 loopback or RFC 1918 private addresses. ktix also excludes loopback. LAN transfers are unencrypted and unauthenticated. Use only devices you control. Do not forward these ports to the Internet. A private source address alone cannot authenticate a peer.
+
+### OpenSpeedTest
+
+The default port is `3000`. The HTTP client uses `GET /downloading` and `POST /upload`. The included server streams 30 MiB per download, limits each upload to 35 MiB and accepts up to 32 active requests. It supports `HEAD` and `OPTIONS` and checks the remote address, `Host` and browser origin. The server displays recent completed requests. The client measures an entire phase, so the two views have different sampling windows.
+
+Open `http://192.168.1.20:3000/` in a LAN browser, replacing the example address with the selected interface. The built-in page follows the browser's language, runs for three seconds per direction and supports cancellation. The bundled peers and browser page have been tested together. Interoperability with a separately installed upstream OpenSpeedTest release remains unverified.
+
+### iperf3
+
+The default port is `5201`. Timed, single-stream TCP transfers work in normal and reverse mode. Both app roles were tested with iperf3 3.22.1 on Windows. UDP, parallel streams, simultaneous bidirectional mode and authentication are outside the implemented subset.
+
+To use the app as a client, start a server on the private interface of a LAN machine you control.
+
+```shell
+iperf3 -s -B 192.168.1.20 -p 5201
+```
+
+When Klangtix is listening at that address, run these commands on the peer to measure client upload followed by download.
+
+```shell
+iperf3 -c 192.168.1.20 -p 5201 -t 5 -P 1
+iperf3 -c 192.168.1.20 -p 5201 -t 5 -P 1 -R
+```
+
 ## Privacy and export
 
-The app keeps the last 25 completed measurements in memory. Closing the process discards them. Clearing history removes saved entries from the session. **Copy JSON result** writes the selected record to the system clipboard. Clipboard history or cross-device synchronization may retain a copy.
+The app keeps up to 25 completed public HTTPS results in memory. LAN and ktix readings stay in their own panels and do not create public test records. Closing the process discards history and preferences. Clearing history also removes the hint for mainland selection. **Copy JSON result** writes a selected public result to the system clipboard. Clipboard history or cross-device synchronization may retain a copy.
 
 | JSON fields | Meaning |
 | --- | --- |
@@ -84,22 +148,50 @@ flutter devices
 flutter run -d windows
 ```
 
-Use the device ID shown by `flutter devices` for another upstream target. HarmonyOS uses the separate build below.
+Install Rust stable with `rustup` and the target standard libraries **before** invoking the native build. [CargoKit](rust_builder/cargokit) runs Cargo through Gradle, CMake or CocoaPods. The Flutter dependency [rust_lib_klangtix](rust_builder) loads the library in a worker isolate on demand. Committed bindings use Flutter Rust Bridge 2.13.0. Regenerate them only when changing the Rust interface, with `flutter_rust_bridge_codegen generate` from the project root and the matching generator version.
+
+For Android, install the NDK selected by Flutter and the Rust targets for the ABIs being built. The following commands cover ARMv7, ARM64, x86 and x86-64, including emulator builds.
+
+```powershell
+rustup target add armv7-linux-androideabi aarch64-linux-android i686-linux-android x86_64-linux-android
+cargo test --locked --manifest-path rust\Cargo.toml
+cargo clippy --locked --manifest-path rust\Cargo.toml --all-targets -- -D warnings
+```
+
+Use the device ID shown by `flutter devices` for other upstream targets. For iOS install `aarch64-apple-ios` for devices and the matching simulator target. HarmonyOS uses the separate build below.
 
 | Target | Toolchain and command | Verification scope |
 | --- | --- | --- |
 | Windows x64 | Visual Studio C++ desktop workload, Windows SDK, `flutter build windows --release` | Release build and live native test |
-| Android | Android SDK, Flutter-compatible JDK and Gradle, `flutter build apk --debug` | APK built on Windows. Device execution remains unverified. |
-| macOS | macOS with Xcode, `flutter build macos --release` | Host, app icons and outbound client entitlement configured. Native build pending. |
-| iOS | macOS with Xcode, `flutter build ios --release --no-codesign` | Host and icon catalog configured. Native build and signing pending. |
-| Linux | Linux with Clang, CMake, Ninja, pkg-config and GTK 3 headers, `flutter build linux --release` | GTK runner and icon installation configured. Native build pending. |
+| Android | Android SDK, NDK, JDK 17 and Gradle, `flutter build apk --debug` | API 37 emulator tested with both LAN protocols, a host-side HTTP peer, glass navigation and Rust ICMP. Physical Wi-Fi validation pending. |
+| macOS | macOS, Xcode and CocoaPods, `flutter build macos --release` | Host, app icons and network entitlements configured. Native build pending. |
+| iOS | macOS, Xcode and CocoaPods, `flutter build ios --release --no-codesign` | Host and icon catalog configured. Native build and signing pending. |
+| Linux | Linux with Clang, CMake, Ninja, pkg-config and GTK 3 headers, `flutter build linux --release` | Native link reader compiled. Full Flutter bundle and runtime validation pending. |
 | HarmonyOS | CPF-Flutter 3.47.x and DevEco, API 17 | Staged Dart adapter tested with upstream Flutter. HAP and device validation pending. |
 
-**Windows and Linux.** Distribute the complete Windows `build\windows\x64\runner\Release` directory, including `flutter_windows.dll` and `data`. The target machine needs the matching Microsoft Visual C++ runtime. On Linux deploy the complete architecture-specific `release/bundle` directory with its `lib` and `data` subdirectories.
+### Windows distribution
+
+Build the x64 application first. The [packaging script](tool/package_windows.ps1) uses NSIS 3.13 and the redistributable x64 Visual C++ runtime. It looks for `build\nsis\nsis-3.13\makensis.exe` and the installed Visual Studio CRT. Supply `-MakeNSIS` and `-RuntimeDirectory` to select other locations. Check Microsoft redistribution terms for the build environment.
+
+```powershell
+flutter build windows --release
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tool\package_windows.ps1 -Verify
+```
+
+The `build\distribution` directory contains two self-contained distribution files. Each includes the Flutter runtime, Rust DLL, assets and required runtime libraries.
+
+- **Klangtix-Portable.exe** extracts a private runtime directory for each launch and removes it after normal exit. It creates no installed application entry. A forced termination can leave temporary files.
+- **Klangtix-Setup.exe** installs for the current account under `%LOCALAPPDATA%\Programs\Klangtix`, registers an uninstaller and creates shortcuts. Setup and removal support `/S`. Remove a previous build before installing a changed file layout. The installer supports English, Simplified Chinese and German.
+
+`-Verify` opens two portable instances, then runs a separate isolated install, repair and removal test. It checks file hashes, shortcut targets, registry entries, directory junction handling and preservation of unrelated files. The script does not apply an Authenticode signature.
+
+**Linux.** Deploy the complete architecture-specific `release/bundle` directory with its `lib` and `data` subdirectories, including the native Rust library.
 
 **Android.** The application ID is `io.klangtix.app`. The [Gradle configuration](android/app/build.gradle.kts) reads `android/key.properties` only when present. Set `storeFile`, `storePassword`, `keyAlias` and `keyPassword` privately. Relative keystore paths resolve against the Android project directory. Keep the keystore outside source control. Run `flutter build apk --release` or `flutter build appbundle --release` with release keys for distribution. Without those keys the release is unsigned. The debug APK uses the Android debug key.
 
-**Apple platforms.** Deployment targets are iOS 15 and macOS 12. Configure the signing team and provisioning for the bundle identifier in Xcode. An unsigned compilation checks the build only. Use a signed archive for device installation or distribution. The sandboxed macOS runner enables outgoing connections in both entitlement files.
+When switching from an integration test or debug build to release, run `flutter build apk --release` with the default plugin regeneration step. With Flutter 3.50.2, `--no-pub` can leave a debug-only `integration_test` reference in the Android registrant. Build variants sequentially and let Flutter regenerate the file.
+
+**Apple platforms.** Deployment targets are iOS 15 and macOS 12. Configure the signing team and provisioning for the bundle identifier in Xcode. Use a signed archive for device installation or distribution. The sandboxed macOS runner enables both outbound and inbound connections in its debug and release entitlements. Both hosts include a [localized local network permission prompt](assets/InfoPlist.xcstrings). Grant access for LAN measurements when prompted.
 
 ### HarmonyOS with Flutter 3.47
 
@@ -108,8 +200,12 @@ Use the [CPF-Flutter 3.47.7 preview host](https://gitcode.com/CPF-Flutter/flutte
 ```powershell
 $cpf = 'D:\flutter-ohos\bin\flutter.bat'
 & $cpf doctor -v
-.\tool\build_ohos.ps1 -Flutter $cpf -Mode release
+rustup target add aarch64-unknown-linux-ohos
+$env:OHOS_SDK_HOME = 'D:\DevEco\sdk\default\openharmony\native'
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tool\build_ohos.ps1 -Flutter $cpf -Mode release
 ```
+
+Adjust the SDK paths to the installation. `OHOS_SDK_HOME` must contain `llvm\bin\clang.exe` and `sysroot`. The script builds the Rust library with the locked dependency versions for `aarch64-unknown-linux-ohos` and stages it in `ohos\entry\libs\arm64-v8a`. This build targets arm64.
 
 The script stages sources in a temporary project, uses the [HarmonyOS design adapter](ohos/design.dart), resolves SDK localization dependencies and synchronizes icons. CPF-Flutter adds `TargetPlatform.ohos`. Using its SDK Material library avoids exhaustive platform switches in the upstream `material_ui` package. The adapter preserves the dial spring and supplies state-dependent button shapes and an SDK progress indicator. The working app manifest and lockfile stay unchanged.
 
@@ -123,14 +219,21 @@ flutter test --no-pub --concurrency=1 test
 .\tool\build_ohos.ps1 -TestAdapter
 ```
 
-The suite uses local fixtures and an HTTP server bound to loopback. It checks directory filtering, address policy, payload accounting, timing, interrupted connections, protocol validation, cancellation, localization and compact layouts. The adapter test resolves its staged manifest before running the same suite. It does not run Hvigor. Build different Flutter targets sequentially in a shared checkout to avoid concurrent writes to generated plugin registrants.
+The suite uses local fixtures and a loopback HTTP server. It checks directory filtering, address policy, payload accounting, interrupted connections, v3 cancellation, receipt validation, worker shutdown, all 12 locales and compact layouts at 1.7× text scale. Set `IPERF3` to an absolute path to the CLI or add it to `PATH` to enable the four external interoperability tests. The adapter test resolves its staged manifest and runs the same Dart suite. HAP compilation, the ArkTS host and native arm64 loading require the DevEco toolchain and separate device verification.
 
-The following commands contact real providers. Each [probe](tool/probe.dart) requests 64 KiB down and 4 KiB up. `--nearby` also queries the directory. To test an authorized compatible endpoint, supply its DNS name and optional port as the sole argument. The [integration test](integration_test/speed_test.dart) exercises the Windows UI, worker and history with the Cloudflare Saver profile, up to 32 MiB of payload.
+Run native integration tests sequentially. The LAN test exchanges local traffic. The ktix test checks the native bridge and the available interface. To require an actual reply, pass `--dart-define=KTIX_TEST_ROUTER=192.168.1.1` with an authorized private address that responds to ICMP.
+
+```powershell
+cargo test --locked --manifest-path rust\Cargo.toml -- --include-ignored
+flutter test -d windows integration_test\lan_test.dart integration_test\ktix_test.dart
+```
+
+These commands contact real providers. Each [probe](tool/probe.dart) requests 64 KiB down and 4 KiB up. `--nearby` also queries the directory. For an authorized compatible endpoint, supply its DNS name and optional port as the sole argument. The [Cloudflare test](integration_test/speed_test.dart) and [mainland selection test](integration_test/mainland_test.dart) each exercise the native Windows UI, worker and history with the Saver profile. Allow up to 32 MiB of measured payload per test plus discovery and protocol overhead.
 
 ```powershell
 dart run tool\probe.dart
 dart run tool\probe.dart --nearby
-flutter test --no-pub -d windows integration_test\speed_test.dart
+flutter test -d windows integration_test\speed_test.dart integration_test\mainland_test.dart
 ```
 
 | Symptom | Diagnostic action |
@@ -142,9 +245,40 @@ flutter test --no-pub -d windows integration_test\speed_test.dart
 
 ## Implementation and assets
 
-[Discovery](lib/src/network/directory.dart), [transport](lib/src/network/transport.dart), [measurement](lib/src/network/engine.dart) and [session state](lib/src/controller.dart) are separate modules. The native application runs network work in a dedicated Dart isolate. The existing Rust bridge in [rust_builder](rust_builder) remains independent of the app build.
+[Discovery](lib/src/network/directory.dart), [transport](lib/src/network/transport.dart), [measurement](lib/src/network/engine.dart) and [session state](lib/src/controller.dart) are separate modules. The [LAN session](lib/src/lan/session.dart) owns the worker lifecycle and listener shutdown. The [link reader](lib/src/lan/ktix.dart) collects OS data over a platform channel. The [Rust bridge](rust_builder/lib/ktix.dart) then runs the bounded ICMP sequence on a worker isolate. Windows uses IP Helper. Unix hosts use datagram ICMP sockets subject to OS permissions. An unavailable echo backend leaves valid OS link rates intact.
 
-The [Material theme](lib/src/ui/design.dart) opts supported components into Material 3 Expressive. [AuroraMotion](lib/src/ui/motion.dart) drives the needle, progress and phase color with one vsync ticker, carrying spring velocity across new targets. It stops when settled and snaps to target when reduced motion is enabled. Paint boundaries isolate the dial and charts. This scheduling lives in the Flutter app. There is no engine patch or measured claim of system-wide rendering savings.
+### Appearance and motion
+
+**Appearance** offers system, light and dark modes with Jade, Indigo, Amber and Rose palettes. The [Material theme](lib/src/ui/design.dart) enables Material 3 Expressive for supported controls. Chips, segmented controls and the active emblem change shape with state. Dial accents and chart colors derive from the selected palette. [AuroraMotion](lib/src/ui/motion.dart) drives the needle, progress and phase color on a shared vsync ticker. A new target preserves spring velocity. Settled springs stop requesting frames. Reduced motion snaps the dial and navigation to their targets. Paint boundaries separate the dial and charts. Scheduling runs inside the Flutter app. System renderer load was not measured.
+
+The [navigation capsule](lib/src/ui/glass.dart) sits at the bottom on compact screens. **AeroGlass** blurs the clipped backdrop. **LiquidGlass** adds refraction through a [fragment shader](assets/shaders/liquid.frag) on supported renderers. A renderer without shader filters retains blur and edge highlights. High contrast uses an opaque surface. At 860 logical pixels and above, navigation moves to the header and disables backdrop filtering.
+
+### Languages and fonts
+
+The [locale resolver](lib/src/ui/translations.dart) supports English, Simplified and Traditional Chinese, Japanese, Korean, French, German, Spanish, Portuguese, Russian, Arabic and Italian. An explicit Chinese script takes precedence over the region. Arabic layouts use right-to-left navigation. Numeric formatting follows the active locale. The server's browser page uses the request language preferences.
+
+Noto Sans and Noto Sans Arabic ship alongside four CJK subsets. Only the active script is added to Flutter's fallback list. Dynamic names outside the subsets rely on system font coverage. The four original CJK fonts remain in [the source directory](assets/fonts) for regeneration. Their combined packaged size fell from 41,637,060 to 2,474,352 bytes. The six fonts retain their SIL Open Font License notices.
+
+After changing translations or bundled names, install `fonttools==4.69.1` in the Python environment used for asset generation. Run the [subset script](tool/subset_fonts.ps1) before rebuilding the app. The script reads Dart sources and bundled node data and writes only to the `ui` subdirectory.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tool\subset_fonts.ps1
+```
+
+### Memory measurements
+
+[Upload generation](lib/src/payload.dart) reuses one immutable 64 KiB block per sending isolate and streams the last partial block as a view. The [app shell](lib/src/ui/shell.dart) builds pages on first use, suspends tickers on inactive pages and releases the Internet and history views after transitions. It retains the LAN form. The theme cache holds a light and a dark entry for the current locale, palette and contrast setting.
+
+Each row compares the median of three launches on the same host and build mode, sampled seven seconds after launch. The Android tab sequence was Local network, History, Internet, with waits of two, two and four seconds. Windows values come from the running app's process counters. Android PSS comes from `dumpsys meminfo`. Percentages use the original KiB measurements.
+
+| Environment and metric | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| Windows x64 Release, private bytes | 322.3 MiB | 188.6 MiB | 41.5% |
+| Windows x64 Release, working set | 133.8 MiB | 117.0 MiB | 12.6% |
+| Android API 37 emulator, Debug, cold-start PSS | 387.4 MiB | 295.4 MiB | 23.7% |
+| Android API 37 emulator, Debug, PSS after switching tabs | 382.5 MiB | 327.1 MiB | 14.5% |
+
+These samples describe startup and navigation. Peak load during transfers and physical Android device performance require separate measurements. Windows private bytes and Android proportional set size have different accounting rules.
 
 The [monochrome mark](assets/branding/mark.svg) has light and dark variants. Android includes adaptive, legacy and themed monochrome resources. iOS provides standard, dark and tinted artwork. HarmonyOS includes base and dark resources. Actual launcher selection depends on the platform and launcher. Run the asset generators in Windows PowerShell with WPF available.
 

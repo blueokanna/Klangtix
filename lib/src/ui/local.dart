@@ -1,13 +1,15 @@
 import 'package:flutter/services.dart';
 
 import '../lan/session.dart';
+import 'link_panel.dart';
 import 'design.dart';
 import 'formatting.dart';
 import 'glass.dart';
 import 'labels.dart';
 
 class LocalPage extends StatefulWidget {
-  const LocalPage({super.key, required this.session, required this.onStart});
+  const LocalPage({super.key, required this.session, required this.onStart, required this.onLink});
+  final ValueChanged<String> onLink;
   final LanSession session;
   final ValueChanged<LanOptions> onStart;
 
@@ -18,21 +20,51 @@ class LocalPage extends StatefulWidget {
 class _LocalPageState extends State<LocalPage> {
   final _form = GlobalKey<FormState>();
   final _host = TextEditingController(text: '127.0.0.1');
-  final _port = TextEditingController(
-    text: '${LanProtocol.openSpeedTest.port}',
-  );
+  final _ports = {
+    for (final protocol in LanProtocol.values)
+      protocol: TextEditingController(text: '${protocol.port}'),
+  };
+  TextEditingController get _port => _ports[_protocol]!;
   LanProtocol _protocol = LanProtocol.openSpeedTest;
   bool _server = false;
+  bool _router = false;
   int _seconds = 5;
   String _bind = '127.0.0.1';
   List<String> _interfaces = const ['127.0.0.1'];
   bool _refreshing = false;
   bool _unavailable = false;
 
+  late bool _active;
+
+  @override
+  void initState() {
+    super.initState();
+    _active = widget.session.active;
+    widget.session.addListener(_updateForm);
+  }
+
+  @override
+  void didUpdateWidget(LocalPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != widget.session) {
+      oldWidget.session.removeListener(_updateForm);
+      _active = widget.session.active;
+      widget.session.addListener(_updateForm);
+    }
+  }
+
+  void _updateForm() {
+    final active = widget.session.active;
+    if (active != _active) setState(() => _active = active);
+  }
+
   @override
   void dispose() {
+    widget.session.removeListener(_updateForm);
     _host.dispose();
-    _port.dispose();
+    for (final controller in _ports.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -79,10 +111,8 @@ class _LocalPageState extends State<LocalPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.session,
-    builder: (context, _) {
-      final active = widget.session.active;
+  Widget build(BuildContext context) {
+      final active = _active;
       final colors = context.colors;
       final narrow =
           MediaQuery.sizeOf(context).width < 380 ||
@@ -139,6 +169,7 @@ class _LocalPageState extends State<LocalPage> {
               autocorrect: false,
               enableSuggestions: false,
               keyboardType: TextInputType.url,
+              inputFormatters: [networkDigits],
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
                 labelText: context.t('服务器地址', 'Server address'),
@@ -159,6 +190,7 @@ class _LocalPageState extends State<LocalPage> {
         enabled: !active,
         keyboardType: TextInputType.number,
         inputFormatters: [
+          networkDigits,
           FilteringTextInputFormatter.digitsOnly,
           LengthLimitingTextInputFormatter(5),
         ],
@@ -197,27 +229,46 @@ class _LocalPageState extends State<LocalPage> {
                     ),
                   ),
                 ),
-                SegmentedButton<LanProtocol>(
-                  showSelectedIcon: false,
-                  segments: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    ChoiceChip(
+                      key: const ValueKey('ktix'),
+                      avatar: const Icon(Icons.wifi_rounded, size: 18),
+                      label: const Text('ktix'),
+                      showCheckmark: false,
+                      selected: _router,
+                      onSelected: active ? null : (selected) {
+                        if (selected) _change(() => _router = true);
+                      },
+                    ),
                     for (final protocol in LanProtocol.values)
-                      ButtonSegment(
-                        value: protocol,
-                        label: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(protocol.label),
+                      ChoiceChip(
+                        avatar: Icon(
+                          protocol == LanProtocol.openSpeedTest ? Icons.speed_rounded : Icons.swap_horiz_rounded,
+                          size: 18,
                         ),
+                        label: Text(protocol.label),
+                        showCheckmark: false,
+                        selected: !_router && _protocol == protocol,
+                        onSelected: active ? null : (selected) {
+                          if (!selected) return;
+                          _change(() {
+                            _router = false;
+                            _protocol = protocol;
+                          });
+                        },
                       ),
                   ],
-                  selected: {_protocol},
-                  onSelectionChanged: active
-                      ? null
-                      : (value) => _change(() {
-                          _protocol = value.single;
-                          _port.text = '${_protocol.port}';
-                        }),
                 ),
                 const SizedBox(height: 12),
+                if (_router)
+                  ListenableBuilder(
+                    listenable: widget.session,
+                    builder: (context, _) => LinkPanel(session: widget.session, onStart: widget.onLink),
+                  )
+                else ...[
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: colors.surfaceContainerLow,
@@ -228,6 +279,7 @@ class _LocalPageState extends State<LocalPage> {
                     child: Form(
                       key: _form,
                       child: Column(
+                        key: ValueKey((_server, _protocol)),
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           SegmentedButton<bool>(
@@ -294,10 +346,9 @@ class _LocalPageState extends State<LocalPage> {
                                       '${context.integer(seconds)} s',
                                     ),
                                     selected: _seconds == seconds,
-                                    onSelected: active
-                                        ? null
-                                        : (_) =>
-                                              _change(() => _seconds = seconds),
+                                    onSelected: active ? null : (selected) {
+                                      if (selected) _change(() => _seconds = seconds);
+                                    },
                                   ),
                               ],
                             ),
@@ -359,18 +410,21 @@ class _LocalPageState extends State<LocalPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                _LocalReadout(
-                  session: widget.session,
-                  server: _server,
-                  protocol: _protocol,
+                ListenableBuilder(
+                  listenable: widget.session,
+                  builder: (context, _) => _LocalReadout(
+                    session: widget.session,
+                    server: _server,
+                    protocol: _protocol,
+                  ),
                 ),
+                ],
               ],
             ),
           ),
         ),
       );
-    },
-  );
+  }
 }
 
 class _LocalReadout extends StatelessWidget {

@@ -183,24 +183,56 @@ void main() {
     await expectLater(pending.timeout(_short), throwsFormatException);
   });
 
-  test('server close releases the listener and a partial data handshake', () async {
-    final server = await _bind();
-    final port = server.port;
-    final control = await _connect(port);
-    final states = StreamIterator(control.expand((chunk) => chunk));
-    control.add(_cookie);
-    await _state(states, 9);
-    control.add(_frame(_params));
-    await _state(states, 10);
-    final data = await _connect(port);
-    data.add(_cookie.sublist(0, 8));
-    await data.flush();
-    await server.close().timeout(_short);
-    expect(await states.moveNext().timeout(_short), isFalse);
-    expect(await data.isEmpty.timeout(_short), isTrue);
-    final rebound = await ServerSocket.bind(_host, port);
-    await rebound.close();
-  });
+  test(
+    'busy server sends ACCESS_DENIED without disturbing the control socket',
+    () async {
+      final server = await _bind();
+      final control = await _connect(server.port);
+      final states = StreamIterator(control.expand((chunk) => chunk));
+      control.add(_cookie);
+      await _state(states, 9);
+      final other = await _connect(server.port);
+      expect(await other.first.timeout(_short), [0xff]);
+      final client = IperfClient();
+      addTearDown(client.close);
+      await expectLater(
+        client
+            .run(_host, server.port, reverse: false, seconds: 1)
+            .timeout(_short),
+        throwsA(
+          isA<SocketException>().having(
+            (e) => e.message,
+            'message',
+            contains('busy'),
+          ),
+        ),
+      );
+      control.add(_frame(_params));
+      await _state(states, 10);
+    },
+  );
+
+  test(
+    'server close releases the listener and a partial data handshake',
+    () async {
+      final server = await _bind();
+      final port = server.port;
+      final control = await _connect(port);
+      final states = StreamIterator(control.expand((chunk) => chunk));
+      control.add(_cookie);
+      await _state(states, 9);
+      control.add(_frame(_params));
+      await _state(states, 10);
+      final data = await _connect(port);
+      data.add(_cookie.sublist(0, 8));
+      await data.flush();
+      await server.close().timeout(_short);
+      expect(await states.moveNext().timeout(_short), isFalse);
+      expect(await data.isEmpty.timeout(_short), isTrue);
+      final rebound = await ServerSocket.bind(_host, port);
+      await rebound.close();
+    },
+  );
 
   test('server rejects a premature end and a malformed final report', () async {
     final server = await _bind();

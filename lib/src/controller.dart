@@ -37,7 +37,23 @@ class Dashboard extends ChangeNotifier {
     if (current.running) return;
     _reset();
     current = Reading(Phase.selecting, node: options.node);
-    _subscription = _session.start(options).listen((reading) {
+    var run = options;
+    if (options.node == null && options.automaticSource == Source.mainland) {
+      final previous = _history
+          .where((entry) => entry.result.node?.source == Source.mainland)
+          .firstOrNull;
+      run = RunOptions(
+        profile: options.profile,
+        parallel: options.parallel,
+        automaticSource: Source.mainland,
+        preferredNode: options.preferredNode ?? previous?.result.node,
+      );
+    }
+    _subscription = _session.start(run).listen((reading) {
+      if (reading.phase == Phase.selecting) {
+        _down.clear();
+        _up.clear();
+      }
       current = reading;
       if (!reading.running && reading.download == null) _down.clear();
       if (!reading.running && reading.upload == null) _up.clear();

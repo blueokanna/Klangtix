@@ -46,12 +46,13 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   Future<void> _choose() async {
     final selected = await Navigator.push<Selection>(
       context,
-      MaterialPageRoute(builder: (_) => Nodes(selected: model.options.node)),
+      MaterialPageRoute(builder: (_) => Nodes(selected: model.options.node, automaticSource: model.options.automaticSource)),
     );
     if (selected != null && mounted) {
       model.configure(
         RunOptions(
           node: selected.node,
+          automaticSource: selected.automaticSource,
           profile: model.options.profile,
           parallel: model.options.parallel,
         ),
@@ -106,6 +107,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                           );
                           final options = model.options;
                           final node = state.node ?? options.node;
+                          final china = options.automaticSource == Source.mainland;
                           final details = Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -173,16 +175,16 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                                       onTap: _choose,
                                       leading: const Icon(Icons.public_rounded),
                                       title: Text(
-                                        node?.name ?? context.automatic,
+                                        node?.name ?? (china ? context.t('中国大陆自动优选', 'China auto-select') : context.automatic),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                       subtitle: Text(
-                                        node?.details ??
+                                        node?.details ?? (china ? context.t('检测中国大陆节点的可用性', 'Test available mainland nodes') :
                                             context.t(
                                               '附近节点与 Cloudflare 择优',
                                               'Nearby servers and Cloudflare',
-                                            ),
+                                            )),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                       ),

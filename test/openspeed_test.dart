@@ -100,6 +100,41 @@ void main() {
       expect(samples.every((s) => s.elapsed > Duration.zero), isTrue);
     });
 
+    test(
+      'accepts upstream XHR preflight and ignores conditional cache dates',
+      () async {
+        const origin = 'http://127.0.0.1:3000';
+        final preflight = await open('OPTIONS', '/downloading?n=0.42');
+        preflight.headers
+          ..set('Origin', origin)
+          ..set('Access-Control-Request-Method', 'HEAD')
+          ..set(
+            'Access-Control-Request-Headers',
+            'If-Modified-Since, X-Requested-With',
+          );
+        final reply = await preflight.close();
+        expect(reply.statusCode, 200);
+        expect(reply.headers.value('Access-Control-Allow-Origin'), origin);
+        final allowed = reply.headers
+            .value('Access-Control-Allow-Headers')!
+            .split(', ');
+        expect(allowed, containsAll(['if-modified-since', 'x-requested-with']));
+        await reply.drain<void>();
+        final probe = await open('HEAD', '/downloading?n=0.42');
+        probe.headers
+          ..set('Origin', origin)
+          ..set('X-Requested-With', 'XMLHttpRequest')
+          ..set(
+            HttpHeaders.ifModifiedSinceHeader,
+            HttpDate.format(DateTime.utc(2099)),
+          );
+        final response = await probe.close();
+        expect(response.statusCode, 200);
+        expect(response.contentLength, 30 * _mib);
+        await response.drain<void>();
+      },
+    );
+
     test('restricts origins, preflight headers and allowed methods', () async {
       const origin = 'http://192.168.1.8:3000';
       final preflight = await open('OPTIONS', '/upload?n=0.123');
@@ -175,22 +210,29 @@ void main() {
       expect((sample.upload, sample.bytes), (true, 5));
     });
 
-    test('idle and cancelled bodies are discarded without stopping the listener', () async {
-      final samples = server.results.toList();
-      final stalled = await Socket.connect(_loopback, server.port);
-      addTearDown(stalled.destroy);
-      stalled.write('POST /upload HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1000\r\n\r\nabc');
-      await stalled.flush();
-      final closed = stalled.drain<void>().timeout(const Duration(seconds: 8));
-      final response = await (await open('GET', '/downloading')).close();
-      expect(await response.first, isNotEmpty);
-      await closed;
-      final ping = await (await open('GET', '/upload')).close();
-      expect(ping.statusCode, 200);
-      await ping.drain<void>();
-      await server.close();
-      expect(await samples, isEmpty);
-    });
+    test(
+      'idle and cancelled bodies are discarded without stopping the listener',
+      () async {
+        final samples = server.results.toList();
+        final stalled = await Socket.connect(_loopback, server.port);
+        addTearDown(stalled.destroy);
+        stalled.write(
+          'POST /upload HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1000\r\n\r\nabc',
+        );
+        await stalled.flush();
+        final closed = stalled.drain<void>().timeout(
+          const Duration(seconds: 8),
+        );
+        final response = await (await open('GET', '/downloading')).close();
+        expect(await response.first, isNotEmpty);
+        await closed;
+        final ping = await (await open('GET', '/upload')).close();
+        expect(ping.statusCode, 200);
+        await ping.drain<void>();
+        await server.close();
+        expect(await samples, isEmpty);
+      },
+    );
 
     test('native client runs both directions against the LAN server', () async {
       final samples = server.results.toList();
@@ -212,6 +254,26 @@ void main() {
       expect((await samples).map((s) => s.upload).toSet(), {false, true});
     });
   });
+
+  final upstreamPort = Platform.environment['OPENSPEEDTEST_PORT'];
+  for (final upload in [false, true]) {
+    test(
+      'native ${upload ? 'upload' : 'download'} against loopback OpenSpeedTest',
+      () async {
+        final result = await client.run(
+          _loopback,
+          int.parse(upstreamPort!),
+          upload: upload,
+          seconds: 1,
+        );
+        expect(result.bytes, greaterThan(0));
+        expect(result.elapsed.inMilliseconds, greaterThanOrEqualTo(950));
+      },
+      skip: upstreamPort == null
+          ? 'Set OPENSPEEDTEST_PORT for a local server'
+          : false,
+    );
+  }
 
   test('no wildcard, public, multicast or mapped public IPs', () async {
     for (final host in [
@@ -272,7 +334,12 @@ void main() {
       request.response.add(Uint8List(12345));
       await request.response.flush();
     });
-    final result = await client.run(_loopback, server.port, upload: false, seconds: 1);
+    final result = await client.run(
+      _loopback,
+      server.port,
+      upload: false,
+      seconds: 1,
+    );
     expect(result.bytes, 12345);
   });
 

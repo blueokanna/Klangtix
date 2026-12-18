@@ -12,6 +12,8 @@ dependencies:
     sdk: flutter
   material_ui: ^1.14.0
   intl: ^0.20.2
+  rust_lib_klangtix:
+    path: rust_builder
 
 dev_dependencies:
   flutter_test:
@@ -33,16 +35,16 @@ flutter:
         - asset: assets/fonts/NotoSansArabic.ttf
     - family: Noto Sans SC
       fonts:
-        - asset: assets/fonts/NotoSansSC.ttf
+        - asset: assets/fonts/ui/NotoSansSC.ttf
     - family: Noto Sans TC
       fonts:
-        - asset: assets/fonts/NotoSansTC.ttf
+        - asset: assets/fonts/ui/NotoSansTC.ttf
     - family: Noto Sans JP
       fonts:
-        - asset: assets/fonts/NotoSansJP.ttf
+        - asset: assets/fonts/ui/NotoSansJP.ttf
     - family: Noto Sans KR
       fonts:
-        - asset: assets/fonts/NotoSansKR.ttf
+        - asset: assets/fonts/ui/NotoSansKR.ttf
   assets:
     - assets/fonts/NotoSans-OFL.txt
     - assets/fonts/NotoSansArabic-OFL.txt

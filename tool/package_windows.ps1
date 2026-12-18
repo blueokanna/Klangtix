@@ -81,8 +81,18 @@ try {
     [void][IO.Directory]::CreateDirectory($payload)
     $env:TEMP = $env:TMP = [IO.Directory]::CreateDirectory("$work\temp").FullName
     Copy-Payload $release $payload
-    foreach ($name in 'klangtix.exe','flutter_windows.dll','data\app.so','data\icudtl.dat','data\flutter_assets\AssetManifest.bin') {
+    foreach ($name in 'klangtix.exe','flutter_windows.dll','rust_lib_klangtix.dll','data\app.so','data\icudtl.dat','data\flutter_assets\AssetManifest.bin','data\flutter_assets\assets\shaders\liquid.frag') {
         if (![IO.File]::Exists("$payload\$name")) { throw "Missing Release file $name" }
+    }
+    $assets = Join-Path $payload 'data\flutter_assets\assets'
+    foreach ($tag in '', 'Arabic', 'SC', 'TC', 'JP', 'KR') {
+        $folder = if ($tag -in 'SC','TC','JP','KR') { 'fonts\ui' } else { 'fonts' }
+        foreach ($asset in "$folder\NotoSans$tag.ttf", "fonts\NotoSans$tag-OFL.txt") {
+            if (![IO.File]::Exists("$assets\$asset")) { throw "Missing font or license $asset" }
+        }
+    }
+    foreach ($asset in 'nodes\cn.json','nodes\regional.json','nodes\LICENSE') {
+        if (![IO.File]::Exists("$assets\$asset")) { throw "Missing directory resource $asset" }
     }
     if (Test-Path -LiteralPath "$payload\Uninstall.exe") { throw 'Uninstall.exe is reserved for setup.' }
     foreach ($dll in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
