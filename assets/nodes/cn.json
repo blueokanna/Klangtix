@@ -1,0 +1,233 @@
+[
+    {
+        "host":  "beijing.unicomtest.com:8080",
+        "province":  "北京",
+        "city":  "北京",
+        "operator":  "联通",
+        "id":  "415060"
+    },
+    {
+        "host":  "node-36-250-1-90.speedtest.cn:51090",
+        "province":  "福建",
+        "city":  "福州",
+        "operator":  "联通",
+        "id":  "430051"
+    },
+    {
+        "host":  "csfw.fj.chinamobile.com.prod.hosts.ooklaserver.net:8080",
+        "province":  "福建",
+        "city":  "福州",
+        "operator":  "移动",
+        "id":  "433656"
+    },
+    {
+        "host":  "node-125-76-88-10.speedtest.cn:51090",
+        "province":  "甘肃",
+        "city":  "兰州",
+        "operator":  "电信",
+        "id":  "430027"
+    },
+    {
+        "host":  "node-219-150-218-123.speedtest.cn:51090",
+        "province":  "河南",
+        "city":  "新乡",
+        "operator":  "电信",
+        "id":  "408202"
+    },
+    {
+        "host":  "node-111-42-93-105.speedtest.cn:51090",
+        "province":  "黑龙江",
+        "city":  "绥化",
+        "operator":  "广电",
+        "id":  "429788"
+    },
+    {
+        "host":  "node-111-42-93-106.speedtest.cn:51090",
+        "province":  "黑龙江",
+        "city":  "绥化",
+        "operator":  "广电",
+        "id":  "429787"
+    },
+    {
+        "host":  "node-58-49-35-34.speedtest.cn:51090",
+        "province":  "湖北",
+        "city":  "武汉",
+        "operator":  "电信",
+        "id":  "429238"
+    },
+    {
+        "host":  "node-59-175-206-86.speedtest.cn:51090",
+        "province":  "湖北",
+        "city":  "武汉",
+        "operator":  "电信",
+        "id":  "429244"
+    },
+    {
+        "host":  "vipspeedtest8.wuhan.net.cn:8080",
+        "province":  "湖北",
+        "city":  "武汉",
+        "operator":  "电信",
+        "id":  "408038"
+    },
+    {
+        "host":  "5gzhenjiang.speedtest.jsinfo.net.prod.hosts.ooklaserver.net:8080",
+        "province":  "江苏",
+        "city":  "南京",
+        "operator":  "电信",
+        "id":  "413712"
+    },
+    {
+        "host":  "speedtest.jsqiuying.com:8080",
+        "province":  "江苏",
+        "city":  "南京",
+        "operator":  "移动",
+        "id":  "433579"
+    },
+    {
+        "host":  "4gsuzhou1.speedtest.jsinfo.net.prod.hosts.ooklaserver.net:8080",
+        "province":  "江苏",
+        "city":  "苏州",
+        "operator":  "电信",
+        "id":  "412074"
+    },
+    {
+        "host":  "speedtest.dukekunshan.edu.cn:8080",
+        "province":  "江苏",
+        "city":  "苏州",
+        "operator":  "教育网",
+        "id":  "412835"
+    },
+    {
+        "host":  "node-117-91-186-195.speedtest.cn:51090",
+        "province":  "江苏",
+        "city":  "扬州",
+        "operator":  "电信",
+        "id":  "429738"
+    },
+    {
+        "host":  "node-124-93-198-18.speedtest.cn:51090",
+        "province":  "辽宁",
+        "city":  "大连",
+        "operator":  "联通",
+        "id":  "429766"
+    },
+    {
+        "host":  "node-218-25-6-190.speedtest.cn:51090",
+        "province":  "辽宁",
+        "city":  "沈阳",
+        "operator":  "联通",
+        "id":  "412751"
+    },
+    {
+        "host":  "node-218-26-162-114.speedtest.cn:51090",
+        "province":  "山西省",
+        "city":  "太原市",
+        "operator":  "联通",
+        "id":  "415123"
+    },
+    {
+        "host":  "speedtest1.online.sh.cn:8080",
+        "province":  "上海",
+        "city":  "上海",
+        "operator":  "电信",
+        "id":  "1986"
+    },
+    {
+        "host":  "5g.shunicomtest.com.prod.hosts.ooklaserver.net:8088",
+        "province":  "上海",
+        "city":  "上海",
+        "operator":  "联通",
+        "id":  "429734"
+    },
+    {
+        "host":  "mobile.shunicomtest.com.prod.hosts.ooklaserver.net:8080",
+        "province":  "上海",
+        "city":  "上海",
+        "operator":  "联通",
+        "id":  "433672"
+    },
+    {
+        "host":  "server-24447.prod.hosts.ooklaserver.net:8080",
+        "province":  "上海",
+        "city":  "上海",
+        "operator":  "联通",
+        "id":  "433670"
+    },
+    {
+        "host":  "cuscspeed.169ol.com.prod.hosts.ooklaserver.net:8080",
+        "province":  "四川",
+        "city":  "成都",
+        "operator":  "联通",
+        "id":  "430054"
+    },
+    {
+        "host":  "node-112-45-112-83.speedtest.cn:51090",
+        "province":  "四川",
+        "city":  "成都",
+        "operator":  "移动",
+        "id":  "433663"
+    },
+    {
+        "host":  "speedtest1.sc.chinamobile.com:8080",
+        "province":  "四川",
+        "city":  "成都",
+        "operator":  "移动",
+        "id":  "414017"
+    },
+    {
+        "host":  "node-221-10-136-162.speedtest.cn:51090",
+        "province":  "四川",
+        "city":  "南充",
+        "operator":  "联通",
+        "id":  "433255"
+    },
+    {
+        "host":  "cesu-hz.zjtelecom.com.cn.prod.hosts.ooklaserver.net:8080",
+        "province":  "浙江",
+        "city":  "杭州",
+        "operator":  "电信",
+        "id":  "429697"
+    },
+    {
+        "host":  "speedtest.wasu.cn.prod.hosts.ooklaserver.net:8080",
+        "province":  "浙江",
+        "city":  "杭州",
+        "operator":  "华数",
+        "id":  "429982"
+    },
+    {
+        "host":  "node-124-160-78-98.speedtest.cn:51090",
+        "province":  "浙江",
+        "city":  "杭州",
+        "operator":  "联通",
+        "id":  "430074"
+    },
+    {
+        "host":  "5g.shunicomtest.com.prod.hosts.ooklaserver.net:8080",
+        "province":  "浙江",
+        "city":  "杭州",
+        "operator":  "移动",
+        "id":  "407806"
+    },
+    {
+        "host":  "speedtest.139play.com.prod.hosts.ooklaserver.net:8080",
+        "province":  "浙江",
+        "city":  "杭州",
+        "operator":  "移动",
+        "id":  "429180"
+    },
+    {
+        "host":  "cesu-nb.zjtelecom.com.cn.prod.hosts.ooklaserver.net:8080",
+        "province":  "浙江",
+        "city":  "宁波",
+        "operator":  "电信",
+        "id":  "429723"
+    },
+    {
+        "host":  "speedtest1.cqccn.com.prod.hosts.ooklaserver.net:8080",
+        "province":  "重庆",
+        "city":  "重庆",
+        "operator":  "重庆广电",
+        "id":  "3"
+    }
+]

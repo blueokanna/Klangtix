@@ -1,0 +1,23 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {"stringUnit": {"state": "translated", "value": "يتصل Klangtix بالأجهزة التي تختارها أو يستقبل طلبات اختبار السرعة على شبكتك المحلية."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Klangtix verbindet sich mit ausgewählten Geräten oder empfängt Anfragen für Geschwindigkeitstests im lokalen Netzwerk."}},
+        "en": {"stringUnit": {"state": "translated", "value": "Klangtix connects to devices you select or listens for speed tests on your local network."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Klangtix se conecta a los dispositivos que elijas o recibe solicitudes de pruebas de velocidad en tu red local."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Klangtix se connecte aux appareils sélectionnés ou reçoit des demandes de test de débit sur votre réseau local."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Klangtix si connette ai dispositivi selezionati o riceve richieste di test della velocità sulla rete locale."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "Klangtix はローカルネットワーク上で、選択したデバイスに接続したり、速度テストの要求を受け付けたりします。"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "Klangtix가 로컬 네트워크에서 선택한 기기에 연결하거나 속도 측정 요청을 받습니다."}},
+        "pt": {"stringUnit": {"state": "translated", "value": "O Klangtix se conecta aos dispositivos selecionados ou recebe solicitações de teste de velocidade na rede local."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Klangtix подключается к выбранным устройствам или принимает запросы на проверку скорости в локальной сети."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "Klangtix 会连接你选择的局域网设备，或在本地网络中接收测速请求。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "Klangtix 會連線至你選取的區域網路裝置，或在區域網路中接收測速要求。"}}
+      }
+    }
+  },
+  "version": "1.0"
+}

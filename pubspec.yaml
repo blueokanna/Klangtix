@@ -1,0 +1,57 @@
+name: klangtix
+description: Native, multi-region HTTPS network measurement for desktop and mobile.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+  intl: ^0.20.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  shaders:
+    - assets/shaders/liquid.frag
+  fonts:
+    - family: Noto Sans
+      fonts:
+        - asset: assets/fonts/NotoSans.ttf
+    - family: Noto Sans Arabic
+      fonts:
+        - asset: assets/fonts/NotoSansArabic.ttf
+    - family: Noto Sans SC
+      fonts:
+        - asset: assets/fonts/NotoSansSC.ttf
+    - family: Noto Sans TC
+      fonts:
+        - asset: assets/fonts/NotoSansTC.ttf
+    - family: Noto Sans JP
+      fonts:
+        - asset: assets/fonts/NotoSansJP.ttf
+    - family: Noto Sans KR
+      fonts:
+        - asset: assets/fonts/NotoSansKR.ttf
+  assets:
+    - assets/fonts/NotoSans-OFL.txt
+    - assets/fonts/NotoSansArabic-OFL.txt
+    - assets/fonts/NotoSansSC-OFL.txt
+    - assets/fonts/NotoSansTC-OFL.txt
+    - assets/fonts/NotoSansJP-OFL.txt
+    - assets/fonts/NotoSansKR-OFL.txt
+    - assets/nodes/cn.json
+    - assets/nodes/regional.json
+    - assets/nodes/LICENSE
+    - assets/branding/mark-black.png
+    - LICENSE

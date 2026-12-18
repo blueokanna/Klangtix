@@ -1,0 +1,926 @@
+[
+    {
+        "host":  "suntechspeedtest.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港STC",
+        "sponsor":  "STC",
+        "id":  "1536"
+    },
+    {
+        "host":  "csl.hkspeedtest.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港CSL",
+        "sponsor":  "CSL",
+        "id":  "13538"
+    },
+    {
+        "host":  "lg-hkg.fdcservers.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港fdcservers",
+        "sponsor":  "fdcservers.net",
+        "id":  "28912"
+    },
+    {
+        "host":  "speedtest.hk.chinamobile.com:8080",
+        "country":  "Hong Kong",
+        "name":  "香港HongKong",
+        "sponsor":  "CMHK Mobile Service",
+        "id":  "32155"
+    },
+    {
+        "host":  "speedtest.three.com.hk:8080",
+        "country":  "Hong Kong",
+        "name":  "香港HutchisonHK",
+        "sponsor":  "Hutchison HK",
+        "id":  "33414"
+    },
+    {
+        "host":  "kami.smartone.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港SmarTone",
+        "sponsor":  "SmarTone",
+        "id":  "35791"
+    },
+    {
+        "host":  "ookla-speedtest-central.hgconair.hgc.com.hk:8080",
+        "country":  "Hong Kong",
+        "name":  "香港HGC環電",
+        "sponsor":  "HGC環電",
+        "id":  "37390"
+    },
+    {
+        "host":  "speedtestbb.hk.chinamobile.com:8080",
+        "country":  "Hong Kong",
+        "name":  "香港HongKong",
+        "sponsor":  "CMHK Broadband",
+        "id":  "37639"
+    },
+    {
+        "host":  "1010.hkspeedtest.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港1010",
+        "sponsor":  "1010",
+        "id":  "43356"
+    },
+    {
+        "host":  "hkthspeedtest02.telstraglobal.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港HongKong",
+        "sponsor":  "Telstra International",
+        "id":  "44340"
+    },
+    {
+        "host":  "hk-hkg12.speed.misaka.one:8080",
+        "country":  "Hong Kong",
+        "name":  "香港Misaka",
+        "sponsor":  "Misaka Network, Inc.",
+        "id":  "44745"
+    },
+    {
+        "host":  "hkgspeedtest.cmctelecom.vn.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港CMC",
+        "sponsor":  "CMC Telecom",
+        "id":  "57571"
+    },
+    {
+        "host":  "hoshiyomi.ratatoskr.org.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港ラタトスク",
+        "sponsor":  "ラタトスク",
+        "id":  "57779"
+    },
+    {
+        "host":  "hkt.hkspeedtest.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港HongKong",
+        "sponsor":  "Club SIM by HKT",
+        "id":  "60177"
+    },
+    {
+        "host":  "sunmobile.hkspeedtest.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港SunMobile",
+        "sponsor":  "Sun Mobile",
+        "id":  "60178"
+    },
+    {
+        "host":  "speedtest1c.hkix.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港HKIX",
+        "sponsor":  "HKIX",
+        "id":  "61296"
+    },
+    {
+        "host":  "speedtest.hk210.hkg.cn.ctcsci.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港HongKong",
+        "sponsor":  "CTCSCI TECH LTD",
+        "id":  "62193"
+    },
+    {
+        "host":  "hkspeedtest.netvigator.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港Netvigator",
+        "sponsor":  "Netvigator",
+        "id":  "63143"
+    },
+    {
+        "host":  "speedtest21.hkbn.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港HKBN",
+        "sponsor":  "HKBN",
+        "id":  "65463"
+    },
+    {
+        "host":  "speedtesthkg.fpt.vn.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港FPT",
+        "sponsor":  "FPT Telecom",
+        "id":  "67826"
+    },
+    {
+        "host":  "speedtest-hkg.retn.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港RETN",
+        "sponsor":  "RETN",
+        "id":  "68983"
+    },
+    {
+        "host":  "speedtest.rfchost.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港RFCHOST",
+        "sponsor":  "RFCHOST",
+        "id":  "69119"
+    },
+    {
+        "host":  "hk-bgp-speedtest.nearoute.io.prod.hosts.ooklaserver.net:8080",
+        "country":  "HongKong",
+        "name":  "香港HongKong",
+        "sponsor":  "Nearoute Limited",
+        "id":  "69574"
+    },
+    {
+        "host":  "hkg.02.speedtest.kansuiun.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港HongKong",
+        "sponsor":  "Kansuiun Co., Ltd",
+        "id":  "70128"
+    },
+    {
+        "host":  "hk01.bigball.top.prod.hosts.ooklaserver.net:8080",
+        "country":  "Hong Kong",
+        "name":  "香港MistNet",
+        "sponsor":  "MistNet",
+        "id":  "72331"
+    },
+    {
+        "host":  "sp3.atcc-gns.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本日本Misawa",
+        "sponsor":  "Allied Telesis Capital Corporation",
+        "id":  "6405"
+    },
+    {
+        "host":  "speedtest.softether.co.jp.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本日本Tsukuba",
+        "sponsor":  "SoftEther Corporation",
+        "id":  "7139"
+    },
+    {
+        "host":  "speedtest.kingsbroadband.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本高知KingsBroadband",
+        "sponsor":  "Kings Broadband",
+        "id":  "9022"
+    },
+    {
+        "host":  "kochooklaspeed1.jioconnect.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本高知Jio",
+        "sponsor":  "Jio",
+        "id":  "10112"
+    },
+    {
+        "host":  "speed.coe.ad.jp.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本日本Bunkyo",
+        "sponsor":  "IPA CyberLab",
+        "id":  "14623"
+    },
+    {
+        "host":  "speedtest-xg-oki.glbb.ne.jp.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本日本Naha",
+        "sponsor":  "GLBB Japan",
+        "id":  "21118"
+    },
+    {
+        "host":  "ookla.mbspeed.net:8080",
+        "country":  "Japan",
+        "name":  "日本东京RakutenMobile,Inc",
+        "sponsor":  "Rakuten Mobile, Inc",
+        "id":  "24333"
+    },
+    {
+        "host":  "kochi1.denbroadband.in:8080",
+        "country":  "Japan",
+        "name":  "日本高知DensLtd",
+        "sponsor":  "Den Networks Ltd",
+        "id":  "27628"
+    },
+    {
+        "host":  "speedtest.hnd.fdcservers.net:8080",
+        "country":  "Japan",
+        "name":  "日本东京fdcservers",
+        "sponsor":  "fdcservers.net",
+        "id":  "28910"
+    },
+    {
+        "host":  "sp7.atcc-gns.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本冲绳AlliedTelesis",
+        "sponsor":  "Allied Telesis Capital Corp.",
+        "id":  "31181"
+    },
+    {
+        "host":  "speed.udx.icscoe.jp:8080",
+        "country":  "Japan",
+        "name":  "日本东京IPACyberLab400G",
+        "sponsor":  "IPA CyberLab 400G",
+        "id":  "48463"
+    },
+    {
+        "host":  "jp-nperf.verizon.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本东京Verizon",
+        "sponsor":  "Verizon",
+        "id":  "50467"
+    },
+    {
+        "host":  "ty8.speedtest.gslnetworks.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本东京GSLs",
+        "sponsor":  "GSL Networks",
+        "id":  "50686"
+    },
+    {
+        "host":  "tyo.speedtest.contabo.net:8080",
+        "country":  "Japan",
+        "name":  "日本东京Contabo",
+        "sponsor":  "Contabo",
+        "id":  "56935"
+    },
+    {
+        "host":  "speedtest.ddps.jp.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本东京サーバーならDDPS",
+        "sponsor":  "サーバーならDDPS.jp",
+        "id":  "60324"
+    },
+    {
+        "host":  "bsnlooklaekm.mywire.org.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本高知BHARATSANCHARNIGAMLTD",
+        "sponsor":  "BHARAT SANCHAR NIGAM LTD",
+        "id":  "61707"
+    },
+    {
+        "host":  "speedtest.kairun.jp.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本日本Chiba",
+        "sponsor":  "Kairun Services",
+        "id":  "65197"
+    },
+    {
+        "host":  "ookla.blazzinghost.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本日本Ota",
+        "sponsor":  "Speedlink Hi-Tech Solutions",
+        "id":  "69360"
+    },
+    {
+        "host":  "ty-bgp-speedtest.nearoute.io.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本东京NearouteLimited",
+        "sponsor":  "Nearoute Limited",
+        "id":  "69575"
+    },
+    {
+        "host":  "tyo.st.spacecore.pro.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本东京SpaceCore.pro|PremiumVPSHosting",
+        "sponsor":  "SpaceCore.pro | Premium VPS Hosting",
+        "id":  "69792"
+    },
+    {
+        "host":  "speedtest1.peakair.in.prod.hosts.ooklaserver.net:8080",
+        "country":  "Japan",
+        "name":  "日本高知PeakAirpvt.Ltd",
+        "sponsor":  "PeakAir pvt. Ltd",
+        "id":  "71524"
+    },
+    {
+        "host":  "speedtest10.vqbn.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡ViewQwest",
+        "sponsor":  "ViewQwest",
+        "id":  "2054"
+    },
+    {
+        "host":  "speedtest.myrepublic.com.sg.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡MyRepublic",
+        "sponsor":  "MyRepublic Singapore",
+        "id":  "5935"
+    },
+    {
+        "host":  "m1speedtest1.m1net.com.sg:8080",
+        "country":  "Singapore",
+        "name":  "新加坡M1Limited",
+        "sponsor":  "M1 Limited",
+        "id":  "7311"
+    },
+    {
+        "host":  "sg-speedtest.fast.net.id.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡PTFirstMedia",
+        "sponsor":  "PT FirstMedia",
+        "id":  "7556"
+    },
+    {
+        "host":  "speedtest-sg1.simba.sg:8080",
+        "country":  "Singapore",
+        "name":  "新加坡SIMBA",
+        "sponsor":  "SIMBA Telecom",
+        "id":  "12687"
+    },
+    {
+        "host":  "speedtest1.indosatooredoo.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡PT.IndosatTbk",
+        "sponsor":  "PT. Indosat Tbk",
+        "id":  "13058"
+    },
+    {
+        "host":  "speedtest.singnet.com.sg:8080",
+        "country":  "Singapore",
+        "name":  "新加坡Singtel",
+        "sponsor":  "Singtel",
+        "id":  "13623"
+    },
+    {
+        "host":  "speedtest-sg.iconpln.net.id.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡PT.ComnetsPlus",
+        "sponsor":  "PT. Indonesia Comnets Plus",
+        "id":  "23467"
+    },
+    {
+        "host":  "speedsin.phoenixnap.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡PhoenixNAP",
+        "sponsor":  "PhoenixNAP Global IT Services",
+        "id":  "28921"
+    },
+    {
+        "host":  "speedtest2.pacificinternet.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡PacificInternet(S)",
+        "sponsor":  "Pacific Internet (S)",
+        "id":  "31293"
+    },
+    {
+        "host":  "speedtest2.telin.sg.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡Telekomunikasi",
+        "sponsor":  "Telekomunikasi Indonesia International Pte Ltd (Telin Singapore)",
+        "id":  "37744"
+    },
+    {
+        "host":  "sin.speedtest.contabo.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡Contabo",
+        "sponsor":  "Contabo",
+        "id":  "41358"
+    },
+    {
+        "host":  "speedtest-eqx-sg1.ixtelecom.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡IX",
+        "sponsor":  "IX Telecom",
+        "id":  "41801"
+    },
+    {
+        "host":  "speedtest-intl.xl.co.id.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡PTXLSMARTSejahtera",
+        "sponsor":  "PT XLSMART Telecom Sejahtera",
+        "id":  "42688"
+    },
+    {
+        "host":  "speedtest.sptel.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡SPTELPTE.LTD.",
+        "sponsor":  "SPTEL PTE. LTD.",
+        "id":  "44817"
+    },
+    {
+        "host":  "speedtest-sin.melbicom.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡MelbikomasUAB",
+        "sponsor":  "Melbikomas UAB",
+        "id":  "45345"
+    },
+    {
+        "host":  "sg.cloudhost.asia:8080",
+        "country":  "Singapore",
+        "name":  "新加坡IDCloudHost",
+        "sponsor":  "IDCloudHost Singapore",
+        "id":  "46304"
+    },
+    {
+        "host":  "sig-speedtest.moratelindo.io.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡PT.MoraTelematika",
+        "sponsor":  "PT. Mora Telematika Indonesia",
+        "id":  "47713"
+    },
+    {
+        "host":  "sgn-nperf.verizon.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡Verizon",
+        "sponsor":  "Verizon",
+        "id":  "50406"
+    },
+    {
+        "host":  "speedtest.singapore.globalxtreme.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡GlobalXtreme",
+        "sponsor":  "GlobalXtreme",
+        "id":  "51839"
+    },
+    {
+        "host":  "speedtest-sg.napinfo.co.id.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡MatrixNAPInfo",
+        "sponsor":  "Matrix NAP Info",
+        "id":  "54359"
+    },
+    {
+        "host":  "sgpspeedtest.cmctelecom.vn.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡CMC",
+        "sponsor":  "CMC Telecom",
+        "id":  "57570"
+    },
+    {
+        "host":  "speedtest-sg.cbn.id:8080",
+        "country":  "Singapore",
+        "name":  "新加坡CBN",
+        "sponsor":  "CBN",
+        "id":  "59016"
+    },
+    {
+        "host":  "speedtest.axclusive.com.sg.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡AxclusivePteLtd",
+        "sponsor":  "Axclusive Pte Ltd",
+        "id":  "62020"
+    },
+    {
+        "host":  "bassoon-sg-1.violin.co.th:8080",
+        "country":  "Singapore",
+        "name":  "新加坡SymphonyCommunicationPCL",
+        "sponsor":  "Symphony Communication PCL",
+        "id":  "62530"
+    },
+    {
+        "host":  "speedtest-sg.cni.net.id:8080",
+        "country":  "Singapore",
+        "name":  "新加坡PTCyber",
+        "sponsor":  "PT Cyber Network Indonesia",
+        "id":  "63900"
+    },
+    {
+        "host":  "speedtest.sin.atharva.co.id.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡Atharva",
+        "sponsor":  "Atharva",
+        "id":  "64839"
+    },
+    {
+        "host":  "speedtestsgp.fpt.vn.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡FPT",
+        "sponsor":  "FPT Telecom",
+        "id":  "67827"
+    },
+    {
+        "host":  "sg.st.spacecore.pro.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡SpaceCore.pro|PremiumVPSHosting",
+        "sponsor":  "SpaceCore.pro | Premium VPS Hosting",
+        "id":  "69764"
+    },
+    {
+        "host":  "sg-bgp-speedtest.nearoute.io.prod.hosts.ooklaserver.net:8080",
+        "country":  "Singapore",
+        "name":  "新加坡NearouteLimited",
+        "sponsor":  "Nearoute Limited",
+        "id":  "69840"
+    },
+    {
+        "host":  "speedtest1.taipeinet.com.tw.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taipei",
+        "sponsor":  "Taipeinet",
+        "id":  "7429"
+    },
+    {
+        "host":  "ks-speedtest.homeplus.net.tw:8080",
+        "country":  "Taiwan",
+        "name":  "Kaohsiung",
+        "sponsor":  "Homeplus",
+        "id":  "8968"
+    },
+    {
+        "host":  "sptty1.taiwanmobile.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taoyuan",
+        "sponsor":  "Taiwan Mobile",
+        "id":  "11702"
+    },
+    {
+        "host":  "spttp1.taiwanmobile.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taipei",
+        "sponsor":  "Taiwan Mobile",
+        "id":  "11703"
+    },
+    {
+        "host":  "spthc1.taiwanmobile.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Hsinchu",
+        "sponsor":  "Taiwan Mobile",
+        "id":  "11705"
+    },
+    {
+        "host":  "spttc2.taiwanmobile.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taichung",
+        "sponsor":  "Taiwan Mobile",
+        "id":  "11707"
+    },
+    {
+        "host":  "spthl1.taiwanmobile.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Hualien",
+        "sponsor":  "Taiwan Mobile",
+        "id":  "11708"
+    },
+    {
+        "host":  "sptch2.taiwanmobile.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Changhua",
+        "sponsor":  "Taiwan Mobile",
+        "id":  "11709"
+    },
+    {
+        "host":  "spttn2.taiwanmobile.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Tainan",
+        "sponsor":  "Taiwan Mobile",
+        "id":  "11711"
+    },
+    {
+        "host":  "sptkh2.taiwanmobile.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Kaohsiung",
+        "sponsor":  "Taiwan Mobile",
+        "id":  "11713"
+    },
+    {
+        "host":  "custom.tbcnet.net.tw.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taichung",
+        "sponsor":  "TBC",
+        "id":  "12000"
+    },
+    {
+        "host":  "sb-speedtest-1.twmbroadband.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "New Taipei",
+        "sponsor":  "TFN Media",
+        "id":  "12583"
+    },
+    {
+        "host":  "speedtest.taifo.com.tw.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taipei",
+        "sponsor":  "TAIFO Taiwan",
+        "id":  "13506"
+    },
+    {
+        "host":  "fetzl1.seed.net.tw.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Zhongli",
+        "sponsor":  "FarEasTone Telecom",
+        "id":  "17186"
+    },
+    {
+        "host":  "tp1.chtm.hinet.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taipei",
+        "sponsor":  "Chunghwa Mobile",
+        "id":  "18445"
+    },
+    {
+        "host":  "ntp1.chtm.hinet.net:8080",
+        "country":  "Taiwan",
+        "name":  "New Taipei",
+        "sponsor":  "Chunghwa Mobile",
+        "id":  "18447"
+    },
+    {
+        "host":  "hc1.chtm.hinet.net:8080",
+        "country":  "Taiwan",
+        "name":  "Hsinchu",
+        "sponsor":  "Chunghwa Mobile",
+        "id":  "18450"
+    },
+    {
+        "host":  "ty1.chtm.hinet.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taoyuan",
+        "sponsor":  "Chunghwa Mobile",
+        "id":  "18452"
+    },
+    {
+        "host":  "tc1.chtm.hinet.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taichung",
+        "sponsor":  "Chunghwa Mobile",
+        "id":  "18456"
+    },
+    {
+        "host":  "kh1.chtm.hinet.net:8080",
+        "country":  "Taiwan",
+        "name":  "Kaohsiung",
+        "sponsor":  "Chunghwa Mobile",
+        "id":  "18458"
+    },
+    {
+        "host":  "klv3-1.speedtest.idv.tw:8080",
+        "country":  "Taiwan",
+        "name":  "Keelung",
+        "sponsor":  "Chief Telecom",
+        "id":  "18475"
+    },
+    {
+        "host":  "dlv3-1.speedtest.idv.tw:8080",
+        "country":  "Taiwan",
+        "name":  "Douliu",
+        "sponsor":  "Chief Telecom",
+        "id":  "18478"
+    },
+    {
+        "host":  "ttv3-1.speedtest.idv.tw:8080",
+        "country":  "Taiwan",
+        "name":  "Taitung",
+        "sponsor":  "Chief Telecom",
+        "id":  "18480"
+    },
+    {
+        "host":  "tn1.chtm.hinet.net:8080",
+        "country":  "Taiwan",
+        "name":  "Tainan",
+        "sponsor":  "Chunghwa Mobile",
+        "id":  "18607"
+    },
+    {
+        "host":  "ch1.chtm.hinet.net:8080",
+        "country":  "Taiwan",
+        "name":  "Changhua",
+        "sponsor":  "Chunghwa Mobile",
+        "id":  "18611"
+    },
+    {
+        "host":  "tn-speedtest.homeplus.net.tw:8080",
+        "country":  "Taiwan",
+        "name":  "Tainan",
+        "sponsor":  "Homeplus",
+        "id":  "24377"
+    },
+    {
+        "host":  "ntp-speedtest.homeplus.net.tw:8080",
+        "country":  "Taiwan",
+        "name":  "New Taipei",
+        "sponsor":  "Homeplus",
+        "id":  "24460"
+    },
+    {
+        "host":  "sky-speedtest.homeplus.net.tw:8080",
+        "country":  "Taiwan",
+        "name":  "Banqiao",
+        "sponsor":  "Homeplus",
+        "id":  "24461"
+    },
+    {
+        "host":  "ty-speedtest.homeplus.net.tw:8080",
+        "country":  "Taiwan",
+        "name":  "Taoyuan",
+        "sponsor":  "Homeplus",
+        "id":  "24462"
+    },
+    {
+        "host":  "kl-speedtest.homeplus.net.tw:8080",
+        "country":  "Taiwan",
+        "name":  "Keelung",
+        "sponsor":  "Homeplus",
+        "id":  "24974"
+    },
+    {
+        "host":  "gd-speedtest.homeplus.net.tw:8080",
+        "country":  "Taiwan",
+        "name":  "Kaohsiung Lingya",
+        "sponsor":  "Homeplus",
+        "id":  "29253"
+    },
+    {
+        "host":  "gh-speedtest.homeplus.net.tw:8080",
+        "country":  "Taiwan",
+        "name":  "Shulin District",
+        "sponsor":  "Homeplus",
+        "id":  "29283"
+    },
+    {
+        "host":  "sc-speedtest.homeplus.net.tw:8080",
+        "country":  "Taiwan",
+        "name":  "Tainan South District",
+        "sponsor":  "Homeplus",
+        "id":  "29284"
+    },
+    {
+        "host":  "wd-speedtest.homeplus.net.tw:8080",
+        "country":  "Taiwan",
+        "name":  "Daan District",
+        "sponsor":  "Homeplus",
+        "id":  "29288"
+    },
+    {
+        "host":  "speedtest.plugfibra.com.br.prod.hosts.ooklaserver.net:8080",
+        "country":  "Brazil",
+        "name":  "Formosa",
+        "sponsor":  "Plug Fibra",
+        "id":  "30916"
+    },
+    {
+        "host":  "speedtest.sercomm.com:8080",
+        "country":  "Taiwan",
+        "name":  "New Taipei",
+        "sponsor":  "Sercomm Corporation",
+        "id":  "31648"
+    },
+    {
+        "host":  "speed.powerconnect.net.br:8080",
+        "country":  "Brazil",
+        "name":  "Formosa",
+        "sponsor":  "Power Connect",
+        "id":  "31940"
+    },
+    {
+        "host":  "speedtest.imcloud.tw.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taipei",
+        "sponsor":  "Sky Digital Co., Ltd",
+        "id":  "36071"
+    },
+    {
+        "host":  "speedtestookla.hya.tw.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Tainan",
+        "sponsor":  "HYA",
+        "id":  "36122"
+    },
+    {
+        "host":  "seednet-ty1.seed.net.tw.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taoyuan District",
+        "sponsor":  "SEEDNET",
+        "id":  "36634"
+    },
+    {
+        "host":  "seednet-tc1.seed.net.tw.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taichung",
+        "sponsor":  "SEEDNET",
+        "id":  "40727"
+    },
+    {
+        "host":  "speedtest.bocarojasa.com.ar.prod.hosts.ooklaserver.net:8080",
+        "country":  "Argentina",
+        "name":  "Formosa",
+        "sponsor":  "Boca Roja SA",
+        "id":  "40742"
+    },
+    {
+        "host":  "sptcy2.taiwanmobile.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Chiayi",
+        "sponsor":  "Taiwan Mobile",
+        "id":  "41191"
+    },
+    {
+        "host":  "speedtest.host.com.tw.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "New Taipei",
+        "sponsor":  "Yuan-Jhen Info",
+        "id":  "42192"
+    },
+    {
+        "host":  "speedtest.twds.com.tw.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taipei",
+        "sponsor":  "Taiwan Digital Streaming Co.",
+        "id":  "44603"
+    },
+    {
+        "host":  "speedtest.netviatelecom.com.br:8080",
+        "country":  "Brazil",
+        "name":  "Formosa",
+        "sponsor":  "Netvia",
+        "id":  "47427"
+    },
+    {
+        "host":  "speedtest.tinp.net.tw:8080",
+        "country":  "Taiwan",
+        "name":  "Taichung",
+        "sponsor":  "Tinp",
+        "id":  "55261"
+    },
+    {
+        "host":  "sptdl2.taiwanmobile.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Miaoli City",
+        "sponsor":  "Taiwan Mobile",
+        "id":  "56277"
+    },
+    {
+        "host":  "ookla-speedtest.starverse.network.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taipei City",
+        "sponsor":  "Starverse Network",
+        "id":  "59180"
+    },
+    {
+        "host":  "tpe.speedtest.pni.tw.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taipei",
+        "sponsor":  "Pittqiao Network Information Co.,Ltd.",
+        "id":  "61136"
+    },
+    {
+        "host":  "tcg.speedtest.pni.tw.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taichung",
+        "sponsor":  "Pittqiao Network Information Co.,Ltd.",
+        "id":  "61560"
+    },
+    {
+        "host":  "tpe.speedtest.gslnetworks.com.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taipei",
+        "sponsor":  "GSL Networks",
+        "id":  "65092"
+    },
+    {
+        "host":  "txg-speedtest.infinirc.com:8080",
+        "country":  "Taiwan",
+        "name":  "Taichung",
+        "sponsor":  "Infinirc",
+        "id":  "69301"
+    },
+    {
+        "host":  "teste.unifibranet.com.br:8080",
+        "country":  "Brazil",
+        "name":  "Formosa",
+        "sponsor":  "UNI FIBRANET",
+        "id":  "71305"
+    },
+    {
+        "host":  "speedtest.lazco.dev:8080",
+        "country":  "Taiwan",
+        "name":  "Taipei",
+        "sponsor":  "LAZCO STUDIO LTD",
+        "id":  "72390"
+    },
+    {
+        "host":  "speedtest-tpe.retn.net.prod.hosts.ooklaserver.net:8080",
+        "country":  "Taiwan",
+        "name":  "Taipei",
+        "sponsor":  "RETN",
+        "id":  "73181"
+    }
+]
