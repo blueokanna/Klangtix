@@ -20,7 +20,9 @@ class _Session extends SpeedSession {
 }
 
 void main() {
-  testWidgets('phone shows the payload limit above the navigation capsule', (tester) async {
+  testWidgets('phone shows the payload limit above the navigation capsule', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(412, 865);
     addTearDown(tester.view.resetPhysicalSize);
@@ -30,7 +32,10 @@ void main() {
     final settings = tester.getRect(find.byKey(const ValueKey('settings')));
     final nav = tester.getRect(find.byKey(const ValueKey('tab-0')));
     expect(settings.bottom, lessThanOrEqualTo(nav.top - 10));
-    expect(find.byKey(const ValueKey('settings')).hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings')).hitTestable(),
+      findsOneWidget,
+    );
   });
 
   testWidgets('China selection survives profile and color changes', (
@@ -75,6 +80,54 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('mainland search keeps TCP checks out of throughput selection', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 865);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final model = Dashboard()
+      ..configure(const RunOptions(automaticSource: Source.mainland));
+    addTearDown(model.dispose);
+    await tester.pumpWidget(Klangtix(dashboard: model));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nodes')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '南京市');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Taier · TCP latency'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '２１８．２．１２２．２４６');
+    await tester.pumpAndSettle();
+    expect(find.text('南京 · 电信'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '南京市');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All carriers'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.text('电信')));
+    await tester.pumpAndSettle();
+    expect(find.text('电信'), findsOneWidget);
+    expect(find.text('南京 · 移动'), findsNothing);
+    await tester.tap(find.text('南京 · 电信'));
+    await tester.pumpAndSettle();
+    expect(find.text('TCP connect time'), findsOneWidget);
+    expect(find.text('Check link'), findsOneWidget);
+    expect(model.options.node, isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('HTTPS · Speed test'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'nuaa');
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('南京航空航天大学'));
+    await tester.pumpAndSettle();
+    expect(model.options.node?.libreSpeed, isTrue);
+    expect(model.history, isEmpty);
+  });
+
   test('mainland failover clears both traces and only remembers the successful node', () async {
     final session = _Session();
     final model = Dashboard(session: session)
@@ -115,6 +168,25 @@ void main() {
       ),
     );
     await events.close();
+    final manual = Node.parse(
+      'speed.nuaa.edu.cn',
+      source: Source.mainland,
+      city: '南京',
+      operator: '教育网',
+    )!;
+    model.configure(RunOptions(node: manual));
+    model.start();
+    session.streams.last.add(
+      Reading(
+        Phase.done,
+        node: manual,
+        download: sample,
+        upload: sample,
+        latency: Latency.from([2, 3]),
+      ),
+    );
+    await session.streams.last.close();
+    model.configure(const RunOptions(automaticSource: Source.mainland));
     model.start();
     expect(session.lastRun.preferredNode, second);
     expect(session.lastRun.node, isNull);
@@ -177,6 +249,58 @@ void main() {
     expect(tester.takeException(), isNull);
     unawaited(first.close());
   });
+
+  testWidgets(
+    'Chinese and German TCP directories fit large text on narrow phones',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 690);
+      tester.view.devicePixelRatio = 1;
+      final dispatcher = tester.binding.platformDispatcher;
+      dispatcher.textScaleFactorTestValue = 1.7;
+      dispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        dispatcher.clearAllTestValues();
+      });
+      for (final (locale, tab, action) in const [
+        (Locale('zh', 'CN'), '泰尔 · TCP 延迟', '检测链路'),
+        (Locale('de', 'DE'), 'Taier · TCP-Latenz', 'Verbindung prüfen'),
+      ]) {
+        dispatcher.localesTestValue = [locale];
+        final model = Dashboard()
+          ..configure(const RunOptions(automaticSource: Source.mainland));
+        addTearDown(model.dispose);
+        await tester.pumpWidget(
+          Klangtix(key: ValueKey(locale), dashboard: model),
+        );
+        await tester.pumpAndSettle();
+        Future<void> open(Finder finder) async {
+          await tester.ensureVisible(finder);
+          await tester.pumpAndSettle();
+          await tester.tap(finder);
+          await tester.pumpAndSettle();
+        }
+
+        await open(find.byKey(const ValueKey('nodes')));
+        await open(find.text(tab));
+        await tester.enterText(find.byType(TextField), '江苏省南京市中国电信');
+        await tester.pumpAndSettle();
+        final site = find.text('南京 · 电信');
+        await tester.scrollUntilVisible(
+          site,
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await open(site);
+        await tester.ensureVisible(find.text(action));
+        await tester.pumpAndSettle();
+        expect(find.text(action).hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
 
   testWidgets('Chinese narrow view, reduced motion, dark mode and settings', (
     tester,

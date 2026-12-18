@@ -53,6 +53,7 @@ flutter:
     - assets/fonts/NotoSansJP-OFL.txt
     - assets/fonts/NotoSansKR-OFL.txt
     - assets/nodes/cn.json
+    - assets/nodes/taier.json
     - assets/nodes/regional.json
     - assets/nodes/LICENSE
     - assets/branding/mark-black.png

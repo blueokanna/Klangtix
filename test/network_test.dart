@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:klangtix/src/network/directory.dart';
 import 'package:klangtix/src/network/engine.dart';
 import 'package:klangtix/src/network/model.dart';
 import 'package:klangtix/src/network/probe.dart';
+import 'package:klangtix/src/network/taier.dart';
 import 'package:klangtix/src/network/transport.dart';
 
 Node _mainland(String name) => Node.parse(
@@ -15,6 +17,12 @@ Node _mainland(String name) => Node.parse(
   region: name,
   operator: 'ISP',
 )!;
+
+class _TestSocket extends Fake implements Socket {
+  bool destroyed = false;
+  @override
+  void destroy() => destroyed = true;
+}
 
 class _MeasuredEndpoint extends Endpoint {
   _MeasuredEndpoint(
@@ -105,6 +113,104 @@ void main() {
       }
     },
   );
+  test('Taier directory rejects special addresses, duplicate IPs and unexpected ports', () {
+    final sites = TaierSite.parse('''[
+      ["江苏","南京","电信","127.0.0.1",65499],
+      ["江苏","南京","电信","10.0.0.1",65499],
+      ["江苏","南京","电信","::1",65499],
+      ["江苏","南京","电信","example.org",65499],
+      ["江苏","南京","电信","1.1.1.1",443],
+      ["江苏","南京","电信","218.2.122.246",65499],
+      ["江苏","南京","电信","218.2.122.246",9443],
+      null,[],["江苏","南京","","1.1.1.1",9443]
+    ]''');
+    final site = sites.single;
+    expect(site.address, '218.2.122.246:65499');
+    expect(Node.parse(site.address), isNull);
+    expect(MainlandQuery('江苏省南京市中国电信 218.2').matches(site.region, site.city, site.carrier, site.address), isTrue);
+    expect(MainlandQuery('江苏 移动').matches(site.region, site.city, site.carrier, site.address), isFalse);
+  });
+  test('TCP failure is not a sample and cancellation stops a pending connection', () async {
+    final site = TaierSite.parse('[["江苏","南京","电信","218.2.122.246",65499]]').single;
+    final waiting = Completer<Socket>();
+    final started = Completer<void>();
+    var calls = 0;
+    final check = TcpCheck(site, connect: (host, port) async {
+      if (++calls == 1) throw const SocketException('refused');
+      started.complete();
+      return ConnectionTask.fromSocket(waiting.future, () => waiting.completeError(const SocketException('cancelled')));
+    });
+    final results = check.run().toList();
+    await started.future.timeout(const Duration(seconds: 2));
+    check.cancel();
+    final last = (await results).single;
+    expect(last.attempts, 1);
+    expect(last.median, isNull);
+    expect(last.latency, isNull);
+    expect(waiting.isCompleted, isTrue);
+    expect(calls, 2);
+  });
+  test('bundled TCP sites stay separate from auto-select and HTTPS probes', () async {
+    final raw = await File('assets/nodes/taier.json').readAsString();
+    final sites = TaierSite.parse(raw);
+    expect(sites.length, (jsonDecode(raw) as List).length);
+    expect(sites.map((site) => site.region).toSet(), containsAll(['新疆', '西藏', '广东', '黑龙江']));
+    expect(sites.every((site) => Node.parse(site.address) == null), isTrue);
+    final nodes = await loadBundledNodes(Source.mainland, (file) => File(file).readAsString());
+    final libre = nodes.singleWhere((node) => node.matches('江苏省 南京市 librespeed'));
+    expect(prioritizeNodes([libre, nodes.first], preferred: libre), [nodes.first]);
+  });
+  testWidgets('TCP timeout closes late sockets and keeps only successful samples', (tester) async {
+    final site = TaierSite.parse('[["江苏","南京","电信","218.2.122.246",65499]]').single;
+    final delayed = Completer<ConnectionTask<Socket>>();
+    final lateSocket = _TestSocket(), first = _TestSocket(), last = _TestSocket();
+    var calls = 0, cancelled = 0;
+    ConnectionTask<Socket> task(Socket socket) => ConnectionTask.fromSocket(Future<Socket>.value(socket), () => cancelled++);
+    final check = TcpCheck(site, connect: (_, _) async {
+      switch (++calls) {
+        case 1: return delayed.future;
+        case 2: return task(first);
+        case 5: return task(last);
+        default: throw const SocketException('unavailable');
+      }
+    });
+    final samples = <TcpSample>[];
+    check.run().listen(samples.add);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1501));
+    expect(samples.single.median, isNull);
+    delayed.complete(task(lateSocket));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 180));
+    }
+    expect(cancelled, 1);
+    expect([first, last, lateSocket].every((s) => s.destroyed), isTrue);
+    expect(samples[1].times, hasLength(1));
+    expect(samples[1].latency, isNull);
+    expect(samples.last.times, hasLength(2));
+    expect(samples.last.latency, isNotNull);
+    expect(samples.last.attempts, 5);
+  });
+  test('TCP checks close real sockets without sending a payload', () async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+    final closed = Completer<void>();
+    var count = 0;
+    server.listen((socket) async {
+      try {
+        expect(await socket.isEmpty, isTrue);
+      } finally {
+        socket.destroy();
+        if (++count == TcpCheck.attempts) closed.complete();
+      }
+    });
+    final site = TaierSite.parse('[["江苏","南京","电信","218.2.122.246",65499]]').single;
+    final check = TcpCheck(site, connect: (_, _) => Socket.startConnect(server.address, server.port));
+    final result = await check.run().last;
+    expect(result.times, hasLength(TcpCheck.attempts));
+    expect(result.median, isPositive);
+    await closed.future.timeout(const Duration(seconds: 2));
+  });
   test('bundled loader selects the authorized mainland asset', () async {
     var requested = '';
     final nodes = await loadBundledNodes(Source.mainland, (asset) async {

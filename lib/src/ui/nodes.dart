@@ -7,11 +7,16 @@ import '../network/model.dart';
 import 'design.dart';
 import 'formatting.dart';
 import 'labels.dart';
+import 'taier.dart';
 
 typedef Selection = ({Node? node, Source automaticSource});
 
 class Nodes extends StatefulWidget {
-  const Nodes({super.key, required this.selected, this.automaticSource = Source.global});
+  const Nodes({
+    super.key,
+    required this.selected,
+    this.automaticSource = Source.global,
+  });
   final Node? selected;
   final Source automaticSource;
   @override
@@ -25,6 +30,7 @@ class _NodesState extends State<Nodes> {
   List<Node> _items = [];
   final _bundled = <Source, Future<List<Node>>>{};
   bool _loading = false, _failed = false;
+  bool _taier = false;
   int _version = 0;
   Timer? _debounce;
   @override
@@ -56,7 +62,7 @@ class _NodesState extends State<Nodes> {
     _debounce?.cancel();
     _directory.cancel();
     setState(() {
-      _loading = _source != Source.custom;
+      _loading = _source != Source.custom && !_taier;
       _failed = false;
       _items = [];
     });
@@ -66,8 +72,10 @@ class _NodesState extends State<Nodes> {
         final source = _source;
         final nodes = source == Source.global
             ? await _directory.search(query)
-            : (await _bundled.putIfAbsent(source, () => loadBundledNodes(source, rootBundle.loadString)))
-                .where((item) => item.matches(query)).toList(growable: false);
+            : (await _bundled.putIfAbsent(
+                source,
+                () => loadBundledNodes(source, rootBundle.loadString),
+              )).where((item) => item.matches(query)).toList(growable: false);
         if (mounted && token == _version) {
           setState(() {
             _items = nodes;
@@ -93,7 +101,10 @@ class _NodesState extends State<Nodes> {
   }
 
   void _select(Node? value, [Source automaticSource = Source.global]) =>
-      Navigator.pop<Selection>(context, (node: value, automaticSource: automaticSource));
+      Navigator.pop<Selection>(context, (
+        node: value,
+        automaticSource: automaticSource,
+      ));
   @override
   Widget build(BuildContext context) {
     final custom = _source == Source.custom;
@@ -144,18 +155,31 @@ class _NodesState extends State<Nodes> {
                                   ),
                                 ),
                                 onTap: () => _select(null),
-                                trailing: widget.selected == null && widget.automaticSource == Source.global
+                                trailing:
+                                    widget.selected == null &&
+                                        widget.automaticSource == Source.global
                                     ? const Icon(Icons.check_rounded)
                                     : null,
                               ),
                               ListTile(
                                 key: const ValueKey('china-auto'),
                                 leading: const Icon(Icons.cell_tower_rounded),
-                                title: Text(context.t('中国大陆自动优选', 'China auto-select')),
-                                subtitle: Text(context.t('检测中国大陆节点的可用性', 'Test available mainland nodes')),
+                                title: Text(
+                                  context.t('中国大陆自动优选', 'China auto-select'),
+                                ),
+                                subtitle: Text(
+                                  context.t(
+                                    '检测中国大陆节点的可用性',
+                                    'Test available mainland nodes',
+                                  ),
+                                ),
                                 onTap: () => _select(null, Source.mainland),
-                                trailing: widget.selected == null && widget.automaticSource == Source.mainland
-                                    ? const Icon(Icons.check_rounded) : null,
+                                trailing:
+                                    widget.selected == null &&
+                                        widget.automaticSource ==
+                                            Source.mainland
+                                    ? const Icon(Icons.check_rounded)
+                                    : null,
                               ),
                               ListTile(
                                 leading: const Icon(Icons.cloud_outlined),
@@ -187,15 +211,47 @@ class _NodesState extends State<Nodes> {
                                 onSelected: (_) {
                                   if (_source == source.key) return;
                                   _source = source.key;
+                                  _taier = false;
                                   _search.clear();
                                   _fetch();
                                 },
                               ),
                           ],
                         ),
+                        if (_source == Source.mainland) ...[
+                          const SizedBox(height: 10),
+                          SegmentedButton<bool>(
+                            showSelectedIcon: false,
+                            segments: [
+                              ButtonSegment(
+                                value: false,
+                                label: Text(
+                                  'HTTPS · ${context.t('测速', 'Speed test')}',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                              ButtonSegment(
+                                value: true,
+                                label: Text(
+                                  context.t(
+                                    '泰尔 · TCP 延迟',
+                                    'Taier · TCP latency',
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ],
+                            selected: {_taier},
+                            onSelectionChanged: (values) {
+                              _taier = values.single;
+                              _fetch();
+                            },
+                          ),
+                        ],
                         const SizedBox(height: 12),
                         TextField(
                           controller: _search,
+                          inputFormatters: _source == Source.mainland ? [networkDigits] : null,
                           autocorrect: false,
                           enableSuggestions: false,
                           maxLength: custom ? 255 : 80,
@@ -220,7 +276,12 @@ class _NodesState extends State<Nodes> {
                                   ? Icons.dns_outlined
                                   : Icons.search_rounded,
                             ),
-                            hintText: custom
+                            hintText: _taier
+                                ? context.t(
+                                    '省市、运营商或 IP 地址',
+                                    'City, carrier or IP address',
+                                  )
+                                : custom
                                 ? 'speed.example.org:8080'
                                 : _source == Source.global
                                 ? context.t(
@@ -258,7 +319,9 @@ class _NodesState extends State<Nodes> {
                                 : () => _select(typed),
                             child: Text(context.t('使用该节点', 'Use this node')),
                           ),
-                        ] else if (_loading)
+                        ] else if (_taier)
+                          const SizedBox.shrink()
+                        else if (_loading)
                           Center(
                             child: context.reduce
                                 ? const Icon(Icons.hourglass_top)
@@ -293,27 +356,35 @@ class _NodesState extends State<Nodes> {
                     ),
                   ),
                 ),
-                SliverList.builder(
-                  itemCount: _items.length,
-                  itemBuilder: (_, i) {
-                    final node = _items[i];
-                    final style = context.nodeStyle(node);
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 22,
-                        vertical: 4,
-                      ),
-                      title: Text(node.name, style: style),
-                      subtitle: Text(node.details, style: style),
-                      trailing: Icon(
-                        widget.selected?.host == node.host
-                            ? Icons.check_circle_rounded
-                            : Icons.chevron_right_rounded,
-                      ),
-                      onTap: () => _select(node),
-                    );
-                  },
-                ),
+                if (_taier)
+                  TaierList(query: _search.text)
+                else
+                  SliverList.builder(
+                    itemCount: _items.length,
+                    itemBuilder: (_, i) {
+                      final node = _items[i];
+                      final style = context.nodeStyle(node);
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 4,
+                        ),
+                        title: Text(node.name, style: style),
+                        subtitle: Text(
+                          node.libreSpeed
+                              ? '${node.details}\n${context.t('以 HTTP 请求完成计量上传，服务端不返回字节数。', 'Upload counts completed HTTP requests without a byte receipt.')}'
+                              : node.details,
+                          style: style,
+                        ),
+                        trailing: Icon(
+                          widget.selected?.host == node.host
+                              ? Icons.check_circle_rounded
+                              : Icons.chevron_right_rounded,
+                        ),
+                        onTap: () => _select(node),
+                      );
+                    },
+                  ),
               ],
             ),
           ),

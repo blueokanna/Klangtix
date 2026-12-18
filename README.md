@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md) · [PolyForm Shield 1.0.0](LICENSE)
 
-Klangtix measures public HTTPS performance, local network throughput and Wi-Fi link quality. It includes Flutter hosts for Windows, macOS, Linux, Android, iOS and HarmonyOS. Network operations run in dedicated Dart isolates. A native Rust module measures gateway round trips. The project has no standalone Flutter Web target.
+Klangtix measures public HTTPS performance, TCP connection times, local network throughput and Wi-Fi link quality. It includes Flutter hosts for Windows, macOS, Linux, Android, iOS and HarmonyOS. Throughput tests run in dedicated Dart isolates. A native Rust module measures gateway round trips. The project has no standalone Flutter Web target.
 
 ![A completed public HTTPS test in the native Windows runner](docs/images/desktop-dark.png)
 
@@ -15,6 +15,7 @@ The Android screenshots show the app on an API 37 emulator. Both ktix views show
 | Negotiated Wi-Fi rates and gateway round trips | Local network → ktix | No test server required. The gateway must answer ICMP for a latency reading. |
 | Delivered throughput between devices | Local network → OpenSpeedTest or iperf3 | A compatible service on a trusted LAN. A second copy of Klangtix can host the service. |
 | Public download, upload, HTTP latency and jitter | Internet → Choose node | A public endpoint that passes HTTPS protocol validation. |
+| TCP connection time, jitter and successful attempts | Choose node → Mainland CN → Taier · TCP latency | The selected address and port must accept TCP connections. |
 
 ## Run a measurement
 
@@ -29,7 +30,7 @@ The Android screenshots show the app on an API 37 emulator. Both ktix views show
 | Standard | 7 s | 128 MiB | 256 MiB |
 | Extended | 12 s | 512 MiB | 1 GiB |
 
-Download and upload run sequentially. Each ends when its time or payload budget is exhausted. Discovery and latency sampling take additional time. The limits apply to application payload shared across the streams. DNS, TLS, HTTP headers, retransmissions and in-flight data can increase the amount billed by a carrier. The visible byte count includes received downloads and acknowledged uploads only.
+Download and upload run sequentially. Each ends when its time or payload budget is exhausted. Discovery and latency sampling take additional time. The limits apply to application payload shared across the streams. DNS, TLS, HTTP headers, retransmissions and in-flight data can increase the amount billed by a carrier. The client counts received download bytes and uploads that pass the selected protocol’s checks.
 
 ## Endpoint selection
 
@@ -38,12 +39,23 @@ Download and upload run sequentially. Each ends when its time or payload budget 
 | Automatic | Request up to eight nearby candidates from Speedtest.net. Warm up Cloudflare and up to four returned endpoints in parallel, then choose the lowest successful second HTTP timing. If discovery times out, Cloudflare remains eligible. |
 | Global | Search the Speedtest.net HTTPS directory by city, country or provider. The client requests up to 100 results per query. An empty query requests nearby servers. |
 | China auto-select | Check mainland candidates from the local snapshot, including the most recent successful mainland host still in session history. Validate both directions before ranking. |
-| Mainland CN | Search 33 bundled candidates by city, province, operator, host or ID. |
+| Mainland CN → HTTPS · Speed test | Search 34 two-way test candidates in 18 cities across 13 provincial-level regions by city, region, carrier, host or ID. |
+| Mainland CN → Taier · TCP latency | Filter 587 historical endpoints across 31 provincial-level regions and 254 region–city pairs by region, carrier, city or IP address. |
 | Asia Pacific | Search 132 bundled candidates from Hong Kong, Japan, Singapore and Taiwan. Multiple space-separated terms must all match the record. |
 | Cloudflare | Connect directly to `speed.cloudflare.com`. Anycast routing determines the serving location. |
 | Custom | Enter an authorized public DNS name, optionally followed by a port. The endpoint must implement the compatible HTTPS protocol below. |
 
-The two bundled lists work without a directory request when selected. Opening the Global tab starts a lookup. Its search field waits 500 ms after input and discards obsolete responses. A manually selected node stays fixed for the run. A low-latency handshake cannot guarantee usable bulk transfer. Coverage depends on the provider, current routing, network policy and server capacity. The directory counts describe candidates, with no guarantee of current availability.
+Bundled lists support offline search. Mainland queries accept adjacent Chinese place and carrier names such as `江苏省南京市中国电信` or multiple space-separated terms. Opening the Global tab starts a lookup. Its search field waits 500 ms after input and discards obsolete responses. A manually selected node stays fixed for the run. A low-latency handshake cannot guarantee usable bulk transfer. Coverage depends on the provider, current routing, network policy and server capacity. Directory counts describe candidates and carry no guarantee of current availability.
+
+### Taier coverage and TCP timing
+
+The [Taier directory](assets/nodes/taier.json) loads on demand. Browsing and filtering it generate no probe traffic. Select an endpoint and choose **Check link** to start up to five sequential TCP connection attempts. The [client](lib/src/network/taier.dart) allows 1.5 seconds per attempt and waits 180 ms between attempts. It closes each socket immediately without sending application data. Stopping the check or dismissing the panel cancels any pending connection.
+
+The panel reports successful connections out of attempts and the median time of successful handshakes. Jitter requires at least two successful samples. Timeouts and refusals contribute no timing samples. The check measures connection setup only. It cannot establish packet loss or throughput and never adds an entry to speed test history.
+
+The [directory builder](tool/build_taier.ps1) pins input revisions and checks SHA-256 digests. The 596 addresses in the [bfde30a snapshot](https://github.com/transflo/speedtaier/blob/bfde30a732420d883b289781bed3fb149706b9a1/serverlist_decrypted.json) shared no IPs with [3212959](https://github.com/transflo/speedtaier/blob/321295933f6ee67f381f37cd612d3e1c085f301d/serverlist_decrypted.json). Only 45 fell within the [reference prefixes](https://github.com/17mon/china_ip_list/blob/ad969874df17c5e15e437c682cd928309db5059c/china_ip_list.txt). The builder uses `bfde30a` only to confirm location, carrier, name and port. It retains addresses within the reference prefixes when the IP and all labels agree between [a8d887b](https://github.com/transflo/speedtaier/blob/a8d887be68b0cfc1512e55a8e19bf0703802ab88/serverlist_decrypted.json) and `3212959`. Prefix membership cannot establish physical location or current service identity. Sample file requests in Nanjing and Shanghai returned HTTP 403, so the Taier list remains separate from HTTPS throughput tests.
+
+Run `powershell.exe -NoProfile -File .\tool\build_taier.ps1` from the repository root to regenerate the directory. The script verifies cached inputs in `build\taier-sources` on every run. Regenerate the font subsets below after changing place names.
 
 ### Mainland selection and fallback
 
@@ -67,12 +79,16 @@ The [transport](lib/src/network/transport.dart) accepts ASCII DNS names with por
 
 Some bundled `*.speedtest.cn` endpoints identify themselves as v3 and respond to every sized request with a 10 MiB binary body. For this combination of host, handshake, MIME type and length, the client reads only the reserved prefix and destroys that socket immediately. The next request uses a new connection. This avoids draining the response for reuse. A mainland `upload size:N` receipt must match the transmitted length exactly. An HTML page, a truncated body or a mismatched receipt fails validation.
 
+### LibreSpeed at Nanjing University of Aeronautics and Astronautics
+
+The [NUAA service](https://speed.nuaa.edu.cn/) is available by manual selection. Timing requests use `GET /backend/empty.php`. Downloads use `GET /backend/garbage.php?ckSize=N` in 1 or 2 MiB blocks. The client counts decoded binary payload, excluding HTTP chunk framing, and checks the requested size at end of stream. Uploads count only after the full request body has been sent and `POST /backend/empty.php` returns HTTP 200 with an empty body. The server supplies no received byte count. Only the bundled NUAA entry uses this protocol. Custom entries retain strict receipt checks even for the same hostname. China auto-select draws from the other 33 candidates and requires exact upload receipts.
+
 ### How to read the results
 
 - **Latency** is the median of five HTTP round trips after warm-up. **Jitter** is the mean absolute difference between consecutive samples in acquisition order. Both values are in milliseconds. The timings include application and server work. They do not measure ICMP latency or packet loss.
 - **Mbps** uses decimal megabits per second. For each direction, divide eight times the counted bytes by elapsed microseconds. A monotonic clock includes connection setup within the phase and time spent waiting for replies. The dial samples approximately every 200 ms. The final average uses the entire phase, so a short peak has limited influence.
 - **Concurrency** is one or up to four streams. Each reserves its block from a shared budget before sending. Ordinary blocks start at 64 KiB down and 4 KiB up, growing to at most 2 MiB in either direction. Fixed-body mainland v3 downloads reserve up to 10 MiB at a time. The upload phase starts with a fresh connection pool to the same server.
-- **Interruptions** can reduce throughput. If one stream disconnects, others can finish within the original budget. Its reservation is never reissued. The result records dropped streams. Losing every stream fails the phase. At the time limit, received download chunks still count, but an upload without a receipt contributes zero. A direction with zero counted bytes cannot complete.
+- **Interruptions** can reduce throughput. If one stream disconnects, others can finish within the original budget. Its reservation is never reissued. The result records dropped streams. Losing every stream fails the phase. At the time limit, received download chunks still count. Uploads awaiting protocol validation contribute zero. A direction with zero counted bytes cannot complete.
 
 For repeatable comparisons, use the same access network and avoid concurrent large transfers. One stream exposes per-connection constraints. Parallel streams can better utilize long-distance paths. Server limits, radio conditions, VPNs and route changes all affect the result. The figures describe this HTTPS path and cannot certify a subscription rate.
 
@@ -133,7 +149,8 @@ The app keeps up to 25 completed public HTTPS results in memory. LAN and ktix re
 | `profile`, `connections`, `downloadDropped`, `uploadDropped` | Configured limits, requested stream count and interruptions per direction |
 | `httpMedianMs`, `httpJitterMs` | HTTP sample statistics in milliseconds |
 | `downloadMbps`, `downloadBytes`, `downloadUs` | Download average, received bytes and elapsed microseconds |
-| `uploadMbps`, `uploadBytes`, `uploadUs` | Upload average, confirmed bytes and elapsed microseconds |
+| `uploadMbps`, `uploadBytes`, `uploadUs` | Upload average, bytes meeting the protocol checks and elapsed microseconds |
+| `uploadVerification` | `byteCount` records an exact server receipt. `httpCompletion` records a complete request with the expected empty HTTP response. |
 
 The directory receives search text and can observe the request's egress IP. Probed and selected endpoints see the source IP and request metadata. Klangtix does not request GPS, read user files for uploads, generate persistent device identifiers or submit results to an analytics service. Third-party services apply their own terms and retention policies.
 
@@ -237,11 +254,13 @@ cargo test --locked --manifest-path rust\Cargo.toml -- --include-ignored
 flutter test -d windows integration_test\lan_test.dart integration_test\ktix_test.dart
 ```
 
-These commands contact real providers. Each [probe](tool/probe.dart) requests 64 KiB down and 4 KiB up. `--nearby` also queries the directory. For an authorized compatible endpoint, supply its DNS name and optional port as the sole argument. The [Cloudflare test](integration_test/speed_test.dart) and [mainland selection test](integration_test/mainland_test.dart) each exercise the native Windows UI, worker and history with the Saver profile. Allow up to 32 MiB of measured payload per test plus discovery and protocol overhead.
+These commands contact real providers. The [probe](tool/probe.dart) normally requests 64 KiB down and 4 KiB up. `--nearby` also queries the directory. `--mainland` selects a bundled host and its protocol. NUAA requires a 1 MiB download. `--taier` accepts only a listed address and port and times TCP handshakes. For an authorized compatible endpoint, supply its DNS name and optional port as the sole argument. The [Cloudflare test](integration_test/speed_test.dart) and [mainland tests](integration_test/mainland_test.dart) run three Saver measurements through the Windows UI, covering Cloudflare, China auto-select and manual NUAA selection. Allow up to 32 MiB of measured payload per run plus discovery and protocol overhead.
 
 ```powershell
 dart run tool\probe.dart
 dart run tool\probe.dart --nearby
+dart run tool\probe.dart --mainland speed.nuaa.edu.cn
+dart run tool\probe.dart --taier 218.2.122.246:65499
 flutter test -d windows integration_test\speed_test.dart integration_test\mainland_test.dart
 ```
 
@@ -268,7 +287,7 @@ Tap a destination or drag the [selection indicator](lib/src/ui/dock_selector.dar
 
 The [locale resolver](lib/src/ui/translations.dart) supports English, Simplified and Traditional Chinese, Japanese, Korean, French, German, Spanish, Portuguese, Russian, Arabic and Italian. An explicit Chinese script takes precedence over the region. Arabic layouts use right-to-left navigation. Numeric formatting follows the active locale. The server's browser page uses the request language preferences.
 
-Noto Sans and Noto Sans Arabic ship alongside four CJK subsets. The theme loads fallback fonts for the active script. [Node labels](lib/src/ui/formatting.dart) also use the script and region of the node, so the English interface can display a Japanese city or an Arabic operator with bundled fonts. Characters outside the subsets rely on system fonts. The four original CJK fonts remain in [the source directory](assets/fonts) for regeneration. Their combined packaged size fell from 41,637,060 to 2,474,564 bytes. The six fonts retain their SIL Open Font License notices.
+Noto Sans and Noto Sans Arabic ship alongside four CJK subsets. The theme loads fallback fonts for the active script. [Node labels](lib/src/ui/formatting.dart) also use the script and region of the node, so the English interface can display a Japanese city or an Arabic operator with bundled fonts. Characters outside the subsets rely on system fonts. The four original CJK fonts remain in [the source directory](assets/fonts) for regeneration. Their combined packaged size fell from 41,637,060 to 2,776,724 bytes. The six fonts retain their SIL Open Font License notices.
 
 After changing translations or bundled names, install `fonttools==4.69.1` in the Python environment used for asset generation. Run the [subset script](tool/subset_fonts.ps1) before rebuilding the app. The script reads Dart sources and bundled node data and writes only to the `ui` subdirectory.
 
@@ -277,6 +296,8 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tool\subset_font
 ```
 
 ### Memory measurements
+
+These historical measurements predate the mainland directory expansion. They do not cover opening or filtering the Taier list.
 
 [Upload generation](lib/src/payload.dart) reuses one immutable 64 KiB block per sending isolate and streams the last partial block as a view. The [app shell](lib/src/ui/shell.dart) builds pages on first use, suspends tickers on inactive pages and releases the Internet and history views after transitions. It retains the LAN form. The theme cache holds a light and a dark entry for the current locale, palette and contrast setting.
 
@@ -300,8 +321,8 @@ The [monochrome mark](assets/branding/mark.svg) has light and dark variants. And
 
 ## Data provenance and licensing
 
-- [Mainland snapshot](assets/nodes/cn.json) derives from [spiritLHLS/speedtest.cn-CN-ID at 950ce2b](https://github.com/spiritLHLS/speedtest.cn-CN-ID/tree/950ce2bab78c6b2f83c6f15a04d90733b478cf4f), `CN.csv`, filtered to active HTTPS entries.
-- [Regional snapshot](assets/nodes/regional.json) derives from [spiritLHLS/speedtest.net-CN-ID at 826d262](https://github.com/spiritLHLS/speedtest.net-CN-ID/tree/826d262ffe460c7baa1f3bf8d5a532960fd47d59), `HK.csv`, `JP.csv`, `SG.csv` and `TW.csv`. Both snapshots retain the [MIT notice](assets/nodes/LICENSE). The HarmonyOS template retains its [Flutter license](ohos/LICENSE.flutter).
+- The [mainland HTTPS directory](assets/nodes/cn.json) combines the independently checked NUAA endpoint with data from [spiritLHLS/speedtest.cn-CN-ID at 950ce2b](https://github.com/spiritLHLS/speedtest.cn-CN-ID/tree/950ce2bab78c6b2f83c6f15a04d90733b478cf4f). Of 57 `CN.csv` rows, 33 had both `active=1` and `https=1`, 22 lacked HTTPS and two had `active=2`.
+- The [regional snapshot](assets/nodes/regional.json) derives from [spiritLHLS/speedtest.net-CN-ID at 826d262](https://github.com/spiritLHLS/speedtest.net-CN-ID/tree/826d262ffe460c7baa1f3bf8d5a532960fd47d59), `HK.csv`, `JP.csv`, `SG.csv` and `TW.csv`. The [MIT notice](assets/nodes/LICENSE) covers those two spiritLHLS sources. The Taier section above documents the independent address checks. The referenced `speedtaier` revision supplied no license file. The HarmonyOS template retains its [Flutter license](ohos/LICENSE.flutter).
 - The app uses the [Speedtest.net directory](https://www.speedtest.net/) and [Cloudflare Speed Test](https://speed.cloudflare.com/) as independent third-party services. Public availability and permitted usage may change. Review provider terms before deployment. Design references include [speedtaier](https://github.com/transflo/speedtaier), [speedtest-net](https://12101111.github.io/speedtest-net/) and the [V2EX discussion](https://www.v2ex.com/t/1236293).
 
 Klangtix is licensed under [PolyForm Shield 1.0.0](LICENSE). Its noncompete and distribution terms apply. Third-party software and data retain their respective licenses. Notices are also available from **Test settings → Licenses**.

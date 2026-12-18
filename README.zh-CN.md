@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文 · [PolyForm Shield 1.0.0](LICENSE)
 
-Klangtix 提供公网 HTTPS 测速、局域网双端吞吐测试和无线链路诊断。Flutter 宿主覆盖 Windows、macOS、Linux、Android、iOS 和 HarmonyOS。网络任务在独立的 Dart isolate 中运行，Rust 原生模块负责网关回显探测。项目不包含独立的 Flutter Web 客户端。
+Klangtix 提供公网 HTTPS 测速、TCP 建连计时、局域网双端吞吐测试和无线链路诊断。Flutter 宿主覆盖 Windows、macOS、Linux、Android、iOS 和 HarmonyOS。吞吐测试在独立的 Dart isolate 中运行，Rust 原生模块负责网关回显探测。项目不包含独立的 Flutter Web 客户端。
 
 ![Windows 原生窗口中的公网实测结果](docs/images/desktop-dark.png)
 
@@ -15,6 +15,7 @@ Klangtix 提供公网 HTTPS 测速、局域网双端吞吐测试和无线链路�
 | 手机与接入点的 Wi-Fi 协商速率、网关往返延迟 | 局域网 → ktix | 无需启动测速服务器。网关需允许 ICMP 回显，才能测得延迟。 |
 | 手机与局域网设备之间的实际吞吐量 | 局域网 → OpenSpeedTest 或 iperf3 | 同一可信网络中的兼容服务端，可由另一台设备上的 Klangtix 提供。 |
 | 设备到公网节点的上下行速率、请求延迟和抖动 | 互联网 → 选择测速节点 | 通过 HTTPS 协议校验的公网节点。 |
+| 大陆线路 TCP 建连时间、抖动与成功次数 | 选择测速节点 → 中国大陆 → 泰尔 · TCP 延迟 | 所选地址与端口可建立 TCP 连接。 |
 
 ## 开始测速
 
@@ -29,7 +30,7 @@ Klangtix 提供公网 HTTPS 测速、局域网双端吞吐测试和无线链路�
 | 标准 | 7 秒 | 128 MiB | 256 MiB |
 | 扩展 | 12 秒 | 512 MiB | 1 GiB |
 
-先下载，后上传。各方向独立计时，在时长或流量任一达到上限时结束。节点发现、握手和延迟采样另计用时。所有并发连接共享当前方向的额度。界面统计已收到的下载字节和服务端已确认的上传字节。DNS、TLS、HTTP 头、重传以及已发出但未确认的流量都会使运营商计费值与界面读数存在差异。
+先下载，后上传。各方向独立计时，在时长或流量任一达到上限时结束。节点发现、握手和延迟采样另计用时。所有并发连接共享当前方向的额度。下载按实际接收量计数，上传按节点协议核验每个请求。DNS、TLS、HTTP 头、重传和在途数据都会使运营商计费值与界面读数存在差异。
 
 ## 节点选择
 
@@ -38,14 +39,25 @@ Klangtix 提供公网 HTTPS 测速、局域网双端吞吐测试和无线链路�
 | 自动选择 | 向 Speedtest.net 请求最多 8 个附近候选，将返回结果中的前 4 个与 Cloudflare 并行预热，再按第二次成功请求的耗时择优。目录超时后仍可探测 Cloudflare。 |
 | 全球 | 通过 Speedtest.net 的 HTTPS 目录按城市、国家或运营商检索，每次最多请求 100 条。搜索框留空时查询附近节点。 |
 | 中国大陆自动优选 | 从本地目录选取候选，优先复核会话记录中最近成功的大陆节点。下载和上传均通过校验后才参与排序。 |
-| 中国大陆 | 内置 33 条候选记录，可按省市、运营商、域名或节点 ID 检索。 |
-| 亚太 | 内置 132 条候选记录，覆盖中国香港、日本、新加坡和中国台湾。两个本地目录均支持以空格分隔关键词，结果须匹配所有关键词。 |
+| 中国大陆 → HTTPS · 测速 | 34 个双向测速候选，覆盖 13 个省级地区、18 个城市。支持按省市、运营商、域名或节点 ID 检索。 |
+| 中国大陆 → 泰尔 · TCP 延迟 | 587 个历史地址，覆盖 31 个省级地区、254 个省市组合。可筛选省份和运营商，按城市或 IP 检索。 |
+| 亚太 | 内置 132 条候选记录，覆盖中国香港、日本、新加坡和中国台湾。以空格分隔多个关键词时，结果须匹配全部关键词。 |
 | Cloudflare | 直连 `speed.cloudflare.com`，由 Anycast 路由决定实际接入位置。 |
 | 自定义 | 输入有权测试的公网域名，可附加端口。服务端需支持下文列出的 HTTPS 接口。 |
 
-打开「全球」页会发起目录请求。输入停止 500 毫秒后发出新查询，已过期的结果不会覆盖当前列表。两个内置目录均在本地检索。手动指定节点后，本次测试固定使用该节点，避免混合不同网络路径的数据。
+打开「全球」页会发起目录请求。输入停止 500 毫秒后发出新查询，已过期的结果不会覆盖当前列表。内置目录均在本地检索。大陆目录支持「江苏省南京市中国电信」等连续输入，也可用空格组合多个关键词。手动指定节点后，本次测试固定使用该节点，避免混合不同网络路径的数据。
 
 目录记录代表候选地址。服务端负载、运营商路由、端口策略、证书有效期和协议变化均会影响实际可用性。一次握手成功只能说明当时该请求可达，持续传输能力需要通过完整测速确认。
+
+### 泰尔线路的覆盖范围和测量方法
+
+[泰尔目录](assets/nodes/taier.json)仅在打开对应分区时加载。选择地址并点击「检测链路」后，[诊断模块](lib/src/network/taier.dart)向该地址串行发起最多 5 次 TCP 连接，单次上限 1.5 秒，间隔 180 毫秒。连接建立后立即关闭，不发送应用数据。停止或关闭面板会取消未完成的连接。浏览和搜索不会探测整份目录。
+
+界面显示成功次数与尝试次数，延迟取成功样本的中位数。至少需要两个成功样本才能计算抖动。超时和拒绝连接均不计入延迟。结果仅反映当时到指定端口的建连耗时，无法推导丢包率、下载或上传速率，也不会写入吞吐测速历史。
+
+[目录生成脚本](tool/build_taier.ps1)固定来源版本并校验 SHA-256。`speedtaier` 的 [bfde30a 快照](https://github.com/transflo/speedtaier/blob/bfde30a732420d883b289781bed3fb149706b9a1/serverlist_decrypted.json)含 596 个 IP，与 [3212959](https://github.com/transflo/speedtaier/blob/321295933f6ee67f381f37cd612d3e1c085f301d/serverlist_decrypted.json) 的地址交集为空，只有 45 个落在[比对网段](https://github.com/17mon/china_ip_list/blob/ad969874df17c5e15e437c682cd928309db5059c/china_ip_list.txt)内。生成器仅用该版本复核地点、运营商、名称和端口，保留 [a8d887b](https://github.com/transflo/speedtaier/blob/a8d887be68b0cfc1512e55a8e19bf0703802ab88/serverlist_decrypted.json) 与 `3212959` 中地址和标签完全一致且通过网段核验的记录。网段归属无法证明物理位置或当前服务身份。南京和上海的抽样文件传输请求收到 HTTP 403，因此未将这些地址接入 HTTPS 测速。
+
+在仓库根目录执行 `powershell.exe -NoProfile -File .\tool\build_taier.ps1` 可重新生成目录。输入文件缓存在 `build\taier-sources`，再次运行时仍会校验散列。更新地名后需重新生成下文的字体子集。
 
 ### 中国大陆自动优选与故障回退
 
@@ -69,12 +81,16 @@ Klangtix 提供公网 HTTPS 测速、局域网双端吞吐测试和无线链路�
 
 部分内置 `*.speedtest.cn` 节点在握手中标明 v3，且不论请求大小均返回 10 MiB 二进制响应。仅当域名、握手版本、内容类型和固定长度同时匹配时，客户端才按预留额度读取响应前段，达到额度后立即关闭该连接，避免为复用连接而继续接收剩余数据。此类节点的 `upload size:N` 回执同样要求字节数完全一致。认证页、数据截断或错误回执均无法通过校验。
 
+### 南京航空航天大学 LibreSpeed
+
+[南航测速站](https://speed.nuaa.edu.cn/)支持手动选择。预热和延迟请求访问 `GET /backend/empty.php`。下载请求使用 `GET /backend/garbage.php?ckSize=N`，每块 1 或 2 MiB，按解码后的二进制正文计数，排除 HTTP 分块边界。正常结束的响应须满足请求长度。上传完整发送请求体且 `POST /backend/empty.php` 返回空正文的 HTTP 200 后才计量。服务端不返回接收字节数。该规则仅适用于内置南航条目，自定义输入同一域名仍执行标准回执校验。大陆自动优选仅从支持精确回执的 33 个候选中取样。
+
 ### 测量方法
 
 - **延迟与抖动**　预热后连续采样 5 次 HTTP 往返耗时。延迟取中位数，抖动取原始采样顺序中相邻两次耗时之差绝对值的平均数，单位均为毫秒。耗时包含应用层和服务端处理时间。该方法不测量 ICMP 延迟或丢包率。
 - **速率**　将当前方向有效字节数乘以 8，再除以实际耗时的微秒数，得到十进制 Mbps。单调时钟覆盖阶段内的建连、传输和回执等待时间。表盘约每 200 毫秒采样一次，最终成绩按整个阶段的累计字节和总耗时计算。
 - **并发与块大小**　可选择单连接或最多 4 路并发。各路先预留本次请求的额度再发送。通常下载从 64 KiB 起步，上传从 4 KiB 起步，两个方向均可逐步增加至 2 MiB。采用固定响应的大陆 v3 节点每次最多预留 10 MiB 下载额度。上传阶段对同一节点重建连接池。
-- **连接中断**　个别连接中断后，其他连接可在原额度内继续，已预留额度不会再次分配。界面提示部分中断，JSON 分方向记录掉线数。全部连接中断则本阶段失败。到达时限时，已经收到的下载数据仍参与计量，未获回执的上传块不计入。任一方向有效字节为零时，测试无法完成。
+- **连接中断**　个别连接中断后，其他连接可在原额度内继续，已预留额度不会再次分配。界面提示部分中断，JSON 分方向记录掉线数。全部连接中断则本阶段失败。到达时限时，已经收到的下载数据仍参与计量，尚未通过协议校验的上传块不计入。任一方向有效字节为零时，测试无法完成。
 
 比较线路时宜暂停后台大流量任务。单连接便于观察单条连接的吞吐瓶颈，多连接更容易利用高延迟链路。无线信号、VPN、路由变化及服务端限速均会影响结果。测速值反映到当前节点的 HTTPS 吞吐能力，无法单独用于认定接入宽带的标称速率。
 
@@ -135,7 +151,8 @@ iperf3 -c 192.168.1.20 -p 5201 -t 5 -P 1 -R
 | `profile`、`connections`、`downloadDropped`、`uploadDropped` | 测速模式、配置的最大连接数、下载与上传阶段中断的连接数 |
 | `httpMedianMs`、`httpJitterMs` | HTTP 延迟中位数与抖动，单位为毫秒 |
 | `downloadMbps`、`downloadBytes`、`downloadUs` | 下载均速、实际接收字节数和阶段耗时微秒数 |
-| `uploadMbps`、`uploadBytes`、`uploadUs` | 上传均速、服务端确认字节数和阶段耗时微秒数 |
+| `uploadMbps`、`uploadBytes`、`uploadUs` | 上传均速、通过协议校验的上传字节数和阶段耗时微秒数 |
+| `uploadVerification` | `byteCount` 表示服务端回执字节数与发送量一致。`httpCompletion` 表示完整发送并收到符合约定的空响应。 |
 
 全球目录服务可见搜索词和请求出口 IP。参与探测及测速的节点可见来源 IP 和请求元数据。应用不申请 GPS 定位，不读取个人文件作为上传内容，不生成持久设备标识，也不会将成绩上报至分析服务。第三方服务各自适用其使用条款和数据保留政策。
 
@@ -239,11 +256,13 @@ cargo test --locked --manifest-path rust\Cargo.toml -- --include-ignored
 flutter test -d windows integration_test\lan_test.dart integration_test\ktix_test.dart
 ```
 
-下列命令会访问真实服务。[协议探针](tool/probe.dart)每次请求下载 64 KiB、上传 4 KiB。`--nearby` 会额外查询全球目录。检查已有授权的兼容节点时，可将域名及可选端口作为唯一参数传入。[Cloudflare 集成测试](integration_test/speed_test.dart)与[大陆自动优选集成测试](integration_test/mainland_test.dart)分别从 Windows 原生窗口运行一次省流量测速，核对工作 isolate、上下行计量及会话历史。每次正式测速最多传输 32 MiB 有效载荷，选址和协议开销另计。
+下列命令会访问真实服务。[协议探针](tool/probe.dart)通常请求下载 64 KiB、上传 4 KiB。`--nearby` 额外查询全球目录。`--mainland` 按内置地址选择协议，南航的下载块为 1 MiB。`--taier` 只接受目录中的完整地址和端口，只计时建连。检查已有授权的兼容节点时，可将域名及可选端口作为唯一参数传入。[Cloudflare 集成测试](integration_test/speed_test.dart)和[大陆集成测试](integration_test/mainland_test.dart)共执行三次省流量测速，覆盖 Cloudflare、大陆自动优选及南航手选。每次正式测速的有效载荷上限为 32 MiB，选址和协议开销另计。
 
 ```powershell
 dart run tool\probe.dart
 dart run tool\probe.dart --nearby
+dart run tool\probe.dart --mainland speed.nuaa.edu.cn
+dart run tool\probe.dart --taier 218.2.122.246:65499
 flutter test -d windows integration_test\speed_test.dart integration_test\mainland_test.dart
 ```
 
@@ -270,7 +289,7 @@ flutter test -d windows integration_test\speed_test.dart integration_test\mainla
 
 [语言匹配规则](lib/src/ui/translations.dart)覆盖简体中文、繁体中文、英语、日语、韩语、法语、德语、西班牙语、葡萄牙语、俄语、阿拉伯语和意大利语。中文优先采用语言标记中明确指定的简繁字形，其次根据地区判断。阿拉伯语采用从右到左的导航布局。数值按当前语言格式显示。内置浏览器页面独立读取请求中的语言偏好。
 
-应用随附 Noto Sans、Noto Sans Arabic 和四套中日韩字形子集。主题按界面语言设置回退字体。[节点名称与地区](lib/src/ui/formatting.dart)还会按文字和地区单独选择字体，因此英文界面也能使用内置字体显示日语地名和阿拉伯语运营商名称。未收录的字符由系统字体补足。[字体源目录](assets/fonts)保留四套完整的中日韩字体，便于重新生成。四套字体计入应用资源的总大小由 41,637,060 字节降至 2,474,564 字节。六套字体均保留 SIL Open Font License 许可声明。
+应用随附 Noto Sans、Noto Sans Arabic 和四套中日韩字形子集。主题按界面语言设置回退字体。[节点名称与地区](lib/src/ui/formatting.dart)还会按文字和地区单独选择字体，因此英文界面也能使用内置字体显示日语地名和阿拉伯语运营商名称。未收录的字符由系统字体补足。[字体源目录](assets/fonts)保留四套完整的中日韩字体，便于重新生成。四套字体计入应用资源的总大小由 41,637,060 字节降至 2,776,724 字节。六套字体均保留 SIL Open Font License 许可声明。
 
 更新翻译或节点数据后，在生成资源的 Python 环境中安装 `fonttools==4.69.1`，构建前执行[字形裁剪脚本](tool/subset_fonts.ps1)。脚本从 Dart 源码和内置节点数据提取字符，将生成的字体写入 `ui` 子目录。
 
@@ -279,6 +298,8 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tool\subset_font
 ```
 
 ### 内存实测
+
+下表为扩充大陆目录前的历史基线。测试未覆盖打开或筛选泰尔目录时的内存占用。
 
 [上传数据生成器](lib/src/payload.dart)在每个发送 isolate 内复用一块 64 KiB 的只读缓冲区，末尾不足一块的数据通过视图截取并按流写入。[页面容器](lib/src/ui/shell.dart)按需创建页面，暂停隐藏页面的动画，过渡结束后释放互联网和历史页面，同时保留局域网表单。主题缓存只保存当前语言、配色和对比度对应的明暗两套主题。
 
@@ -302,8 +323,8 @@ Windows 三次私有内存读数分别为 168.2、171.2 和 305.3 MiB，工作�
 
 ## 数据来源与许可
 
-- [中国大陆快照](assets/nodes/cn.json)来自 [spiritLHLS/speedtest.cn-CN-ID 的 950ce2b 版本](https://github.com/spiritLHLS/speedtest.cn-CN-ID/tree/950ce2bab78c6b2f83c6f15a04d90733b478cf4f)，从 `CN.csv` 筛选标记为启用且支持 HTTPS 的条目。
-- [亚太快照](assets/nodes/regional.json)来自 [spiritLHLS/speedtest.net-CN-ID 的 826d262 版本](https://github.com/spiritLHLS/speedtest.net-CN-ID/tree/826d262ffe460c7baa1f3bf8d5a532960fd47d59)，取自 `HK.csv`、`JP.csv`、`SG.csv` 和 `TW.csv`。两份快照均保留[原始 MIT 许可](assets/nodes/LICENSE)。鸿蒙宿主模板保留 [Flutter 许可](ohos/LICENSE.flutter)。
+- [中国大陆 HTTPS 目录](assets/nodes/cn.json)包含 [spiritLHLS/speedtest.cn-CN-ID 的 950ce2b 版本](https://github.com/spiritLHLS/speedtest.cn-CN-ID/tree/950ce2bab78c6b2f83c6f15a04d90733b478cf4f)和单独核验的南航站点。`CN.csv` 的 57 条记录中有 33 条同时满足 `active=1` 和 `https=1`，另有 22 条未标记 HTTPS、2 条标记为 `active=2`。
+- [亚太快照](assets/nodes/regional.json)来自 [spiritLHLS/speedtest.net-CN-ID 的 826d262 版本](https://github.com/spiritLHLS/speedtest.net-CN-ID/tree/826d262ffe460c7baa1f3bf8d5a532960fd47d59)，取自 `HK.csv`、`JP.csv`、`SG.csv` 和 `TW.csv`。[原始 MIT 许可](assets/nodes/LICENSE)适用于上述两个 spiritLHLS 来源。泰尔地址的来源及核验方法见上文，`speedtaier` 所用版本未附许可文件。鸿蒙宿主模板保留 [Flutter 许可](ohos/LICENSE.flutter)。
 - 全球目录由 [Speedtest.net](https://www.speedtest.net/) 提供，Anycast 节点使用 [Cloudflare Speed Test](https://speed.cloudflare.com/)。第三方服务的可用性和使用条件可能变化，部署前应核对服务条款。设计参考了 [speedtaier](https://github.com/transflo/speedtaier)、[speedtest-net](https://12101111.github.io/speedtest-net/) 和 [V2EX 讨论](https://www.v2ex.com/t/1236293)。
 
 Klangtix 采用 [PolyForm Shield 1.0.0](LICENSE)，使用及分发须遵守其中的竞争限制和通知条款。第三方软件与数据保留各自许可。应用内可通过「测速设置 → 软件许可协议」查看相关声明。

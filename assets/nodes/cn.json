@@ -77,6 +77,13 @@
         "id":  "413712"
     },
     {
+        "host":  "speed.nuaa.edu.cn",
+        "province":  "江苏",
+        "city":  "南京",
+        "operator":  "南京航空航天大学 · 教育网",
+        "id":  "nuaa"
+    },
+    {
         "host":  "speedtest.jsqiuying.com:8080",
         "province":  "江苏",
         "city":  "南京",

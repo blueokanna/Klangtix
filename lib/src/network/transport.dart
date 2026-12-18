@@ -134,7 +134,32 @@ class Endpoint {
       node.host.split(':').first.endsWith('.speedtest.cn');
   static const _fixedSize = 10 * 1024 * 1024;
   bool _fixedDownload = false;
-  int get initialDownloadSize => _fixedDownload ? _fixedSize : 65536;
+  static const _mib = 1024 * 1024;
+  int get initialDownloadSize => node.libreSpeed
+      ? _mib
+      : _fixedDownload
+      ? _fixedSize
+      : 65536;
+  Uri _libreUri([int? size]) {
+    if (size != null && size != _mib && size != 2 * _mib) {
+      throw const MeasurementException(Failure.invalidData);
+    }
+    return Uri.https(
+      node.host,
+      size == null ? '/backend/empty.php' : '/backend/garbage.php',
+      {'r': _uuid(), if (size != null) 'ckSize': '${size ~/ _mib}'},
+    );
+  }
+
+  Future<void> _emptyResponse({int? uploadSize}) async {
+    final response = await request(
+      _client,
+      _libreUri(),
+      uploadSize: uploadSize,
+    );
+    await readText(response, limit: 0);
+  }
+
   Uri _uri(String path, [int? size]) => Uri.https(node.host, path, {
     'nocache': _uuid(),
     if (!_edge) 'guid': sessionId,
@@ -143,6 +168,10 @@ class Endpoint {
 
   Future<double> ping() async {
     final timer = Stopwatch()..start();
+    if (node.libreSpeed) {
+      await _emptyResponse();
+      return timer.elapsedMicroseconds / 1000;
+    }
     final response = await request(
       _client,
       _edge ? _uri('/__down', 0) : _uri('/hello'),
@@ -159,14 +188,17 @@ class Endpoint {
   Future<void> download(int size, void Function(int) count) async {
     final response = await request(
       _client,
-      _uri(_edge ? '/__down' : '/download', size),
+      node.libreSpeed
+          ? _libreUri(size)
+          : _uri(_edge ? '/__down' : '/download', size),
     );
     // Some mainland v3 servers always send 10 MiB, even for a 4 KiB probe.
     final prefix =
         _fixedDownload &&
         size < _fixedSize &&
         response.contentLength == _fixedSize;
-    if ((!prefix && response.contentLength != size) ||
+    final chunked = node.libreSpeed && response.headers.chunkedTransferEncoding;
+    if ((!prefix && !chunked && response.contentLength != size) ||
         response.headers.contentType?.mimeType != 'application/octet-stream') {
       throw const MeasurementException(Failure.invalidData);
     }
@@ -203,6 +235,7 @@ class Endpoint {
 
   Future<void> upload(int size) async {
     RangeError.checkValueInInterval(size, 1, 2 * 1024 * 1024, 'size');
+    if (node.libreSpeed) return _emptyResponse(uploadSize: size);
     final response = await request(
       _client,
       _uri(_edge ? '/__up' : '/upload'),

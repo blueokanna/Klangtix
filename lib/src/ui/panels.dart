@@ -106,6 +106,7 @@ Future<void> copyEntry(BuildContext context, RecordEntry entry) async {
     'endpoint': node.host,
     'directory': node.source.name,
     'serverId': node.id,
+    'uploadVerification': node.libreSpeed ? 'httpCompletion' : 'byteCount',
     'profile': entry.options.profile.name,
     'connections': entry.options.connections,
     'downloadDropped': data.download!.dropped,
@@ -187,7 +188,12 @@ class History extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 700),
               child: ListView(
-                padding: EdgeInsets.fromLTRB(20, 20, 20, dockInset(context) + 20),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  dockInset(context) + 20,
+                ),
                 children: [
                   Text(
                     context.t(
@@ -215,7 +221,10 @@ class History extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     entry.result.node!.name,
-                                    style: context.nodeStyle(entry.result.node!, base: context.type.titleMedium),
+                                    style: context.nodeStyle(
+                                      entry.result.node!,
+                                      base: context.type.titleMedium,
+                                    ),
                                   ),
                                 ),
                                 IconButton(

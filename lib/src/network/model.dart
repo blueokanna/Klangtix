@@ -70,12 +70,24 @@ class Node {
   final String region;
   final String operator;
   final String id;
+  bool get libreSpeed =>
+      source == Source.mainland && host == 'speed.nuaa.edu.cn';
+  bool get mainlandAutoEligible => source == Source.mainland && !libreSpeed;
   String get name => [
     city,
     if (operator.isNotEmpty && !city.endsWith(operator)) operator,
   ].join(' · ');
-  String get details => [if (region.isNotEmpty) region, host].join(' · ');
+  String get details => [
+    if (region.isNotEmpty) region,
+    if (libreSpeed) 'LibreSpeed',
+    host,
+  ].join(' · ');
   bool matches(String text) {
+    if (text.isEmpty) return true;
+    if (source == Source.mainland) {
+      return MainlandQuery(text)
+          .matches(region, city, operator, '$id $details');
+    }
     final value = '$city $region $operator $id $host'.toLowerCase();
     return text
         .trim()
@@ -83,6 +95,26 @@ class Node {
         .split(RegExp(r'\s+'))
         .every(value.contains);
   }
+}
+
+class MainlandQuery {
+  MainlandQuery(String query) : terms = _normalize(query).trim().split(_spaces);
+  final List<String> terms;
+  static final _spaces = RegExp(r'\s+');
+  static final _carrier = RegExp(r'中国(?=移动|联通|电信|广电)');
+  static String _normalize(String text) => text
+      .toLowerCase()
+      .replaceAll(_carrier, '')
+      .replaceAll('省', '')
+      .replaceAll('市', '');
+
+  static String index(String region, String city, String operator, String address) =>
+      _normalize('$region$city$operator $region$operator $address');
+
+  bool matchesIndex(String value) => terms.every(value.contains);
+
+  bool matches(String region, String city, String operator, String address) =>
+      matchesIndex(index(region, city, operator, address));
 }
 
 enum Profile {

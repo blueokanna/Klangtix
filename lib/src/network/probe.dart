@@ -36,7 +36,8 @@ Future<NodeProbe?> _probe(
 List<Node> prioritizeNodes(Iterable<Node> nodes, {Node? preferred}) {
   final remaining = {
     for (final n in nodes)
-      if (n.source == Source.mainland) n.host: n,
+      // Automatic selection requires a 4 KiB probe and an exact upload receipt.
+      if (n.mainlandAutoEligible) n.host: n,
   };
   final ordered = <Node>[];
   final regions = <String>{};

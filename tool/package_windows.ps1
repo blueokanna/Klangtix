@@ -91,7 +91,7 @@ try {
             if (![IO.File]::Exists("$assets\$asset")) { throw "Missing font or license $asset" }
         }
     }
-    foreach ($asset in 'nodes\cn.json','nodes\regional.json','nodes\LICENSE') {
+    foreach ($asset in 'nodes\cn.json','nodes\taier.json','nodes\regional.json','nodes\LICENSE') {
         if (![IO.File]::Exists("$assets\$asset")) { throw "Missing directory resource $asset" }
     }
     if (Test-Path -LiteralPath "$payload\Uninstall.exe") { throw 'Uninstall.exe is reserved for setup.' }

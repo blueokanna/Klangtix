@@ -40,7 +40,7 @@ class Dashboard extends ChangeNotifier {
     var run = options;
     if (options.node == null && options.automaticSource == Source.mainland) {
       final previous = _history
-          .where((entry) => entry.result.node?.source == Source.mainland)
+          .where((entry) => entry.result.node?.mainlandAutoEligible ?? false)
           .firstOrNull;
       run = RunOptions(
         profile: options.profile,

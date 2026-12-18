@@ -69,6 +69,75 @@ void main() {
       isNot(requests.last.queryParameters['nocache']),
     );
   });
+  test(
+    'LibreSpeed accepts only complete binary blocks and empty POST replies',
+    () async {
+      final node = Node.parse(
+        'speed.nuaa.edu.cn',
+        source: Source.mainland,
+        city: '南京',
+        operator: '教育网',
+      )!;
+      final libre = Endpoint(node, client: _LocalClient(server.port));
+      addTearDown(libre.close);
+      final uploads = <int>[];
+      var truncate = false;
+      server.listen((req) async {
+        final bytes = await req.fold<int>(
+          0,
+          (sum, chunk) => sum + chunk.length,
+        );
+        if (req.uri.path == '/backend/garbage.php') {
+          expect(req.uri.queryParameters['ckSize'], '1');
+          req.response.headers.contentType = ContentType.binary;
+          req.response.bufferOutput = false;
+          req.response.add(List.filled(1024 * 1024 - (truncate ? 1 : 0), 1));
+        } else {
+          expect(req.uri.path, '/backend/empty.php');
+          if (req.method == 'POST') {
+            uploads.add(bytes);
+            if (uploads.length > 1) req.response.write(' ');
+          }
+        }
+        await req.response.close();
+      });
+      await libre.ping();
+      var received = 0;
+      await libre.download(libre.initialDownloadSize, (n) => received += n);
+      expect(received, 1024 * 1024);
+      await libre.upload(4096);
+      await expectLater(
+        libre.upload(8192),
+        throwsA(isA<MeasurementException>()),
+      );
+      expect(uploads, [4096, 8192]);
+      truncate = true;
+      await expectLater(
+        libre.download(libre.initialDownloadSize, (_) {}),
+        throwsA(isA<MeasurementException>()),
+      );
+      await expectLater(
+        libre.download(4096, (_) {}),
+        throwsA(isA<MeasurementException>()),
+      );
+    },
+  );
+  test('custom hosts cannot opt into a receipt-free upload', () async {
+    final custom = Endpoint(
+      Node.parse('speed.nuaa.edu.cn')!,
+      client: _LocalClient(server.port),
+    );
+    addTearDown(custom.close);
+    server.listen((req) async {
+      expect(req.uri.path, '/upload');
+      await req.drain<void>();
+      await req.response.close();
+    });
+    await expectLater(
+      custom.upload(4096),
+      throwsA(isA<MeasurementException>()),
+    );
+  });
   test('a short acknowledgement fails even with HTTP 200', () async {
     server.listen((req) async {
       await req.drain<void>();
