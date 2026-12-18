@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../controller.dart';
 import '../lan/session.dart';
+import 'appearance.dart';
 import 'design.dart';
 import 'glass.dart';
 import 'home.dart';
@@ -10,23 +11,6 @@ import 'local.dart';
 import 'motion.dart';
 import 'panels.dart';
 import 'translations.dart';
-
-enum Palette {
-  jade(Color(0xff006d59)),
-  indigo(Color(0xff4356bc)),
-  amber(Color(0xffad6600)),
-  rose(Color(0xffaf395f));
-
-  const Palette(this.color);
-  final Color color;
-
-  String nameFor(BuildContext context) => switch (this) {
-    jade => context.t('翡翠绿', 'Jade'),
-    indigo => context.t('靛蓝', 'Indigo'),
-    amber => context.t('琥珀橙', 'Amber'),
-    rose => context.t('玫瑰红', 'Rose'),
-  };
-}
 
 class AppShell extends StatefulWidget {
   const AppShell({
@@ -184,58 +168,28 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
-  Widget _appearance(BuildContext context) => PopupMenuButton<Object>(
-    key: const ValueKey('appearance'),
-    tooltip: context.t('外观', 'Appearance'),
-    icon: const Icon(Icons.palette_rounded),
-    onSelected: (choice) {
-      if (choice is ThemeMode) {
-        widget.onTheme(choice);
-      } else if (choice is Palette) {
-        widget.onPalette(choice);
-      } else if (choice is GlassStyle) {
-        setState(() => style = choice);
-      }
-    },
-    itemBuilder: (context) => [
-      for (final mode in ThemeMode.values)
-        CheckedPopupMenuItem(
-          value: mode,
-          checked: widget.mode == mode,
-          child: Text(switch (mode) {
-            ThemeMode.system => context.t('跟随系统', 'System'),
-            ThemeMode.light => context.t('浅色', 'Light'),
-            ThemeMode.dark => context.t('深色', 'Dark'),
-          }),
-        ),
-      const PopupMenuDivider(),
-      PopupMenuItem(
-        enabled: false,
-        child: Text(
-          context.t('导航栏样式', 'Navigation style'),
-          style: context.type.labelLarge,
-        ),
+  Future<void> _appearance() async {
+    final choice = await showModalBottomSheet<Enum>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => AppearanceSheet(
+        mode: widget.mode,
+        glass: style,
+        palette: widget.palette,
       ),
-      for (final item in GlassStyle.values)
-        CheckedPopupMenuItem(
-          value: item,
-          checked: item == style,
-          child: Text(item == GlassStyle.aero ? 'AeroGlass' : 'LiquidGlass'),
-        ),
-      const PopupMenuDivider(),
-      PopupMenuItem(enabled: false, child: Text(context.t('主题色', 'Theme color'), style: context.type.labelLarge)),
-      for (final tone in Palette.values)
-        CheckedPopupMenuItem(
-          value: tone,
-          checked: tone == widget.palette,
-          child: Row(children: [
-            Icon(Icons.circle, color: tone.color, size: 18),
-            const SizedBox(width: 10),
-            Flexible(child: Text(tone.nameFor(context))),
-          ]),
-        ),
-    ],
-  );
+    );
+    if (!mounted) return;
+    if (choice is ThemeMode) {
+      widget.onTheme(choice);
+    } else if (choice is Palette) {
+      widget.onPalette(choice);
+    } else if (choice is GlassStyle) {
+      setState(() => style = choice);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final shade = context.dark
@@ -306,7 +260,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         onPressed: _language,
                         icon: const Icon(Icons.translate_rounded),
                       ),
-                      _appearance(context),
+                      IconButton(
+                        key: const ValueKey('appearance'),
+                        tooltip: context.t('外观', 'Appearance'),
+                        icon: const Icon(Icons.palette_rounded),
+                        onPressed: _appearance,
+                      ),
                     ],
                   ),
                 ),
@@ -322,7 +281,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                               dashboard: widget.dashboard,
                               onStart: () => _start(null),
                             ),
-                            LocalPage(session: local, onStart: _start, onLink: (ip) => _start(null, router: ip)),
+                            LocalPage(
+                              session: local,
+                              onStart: _start,
+                              onLink: (ip) => _start(null, router: ip),
+                            ),
                             History(dashboard: widget.dashboard),
                           ].indexed)
                             if (_pages.contains(i))
@@ -331,7 +294,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                 visible: tab == i,
                                 immediate: _pages.length == 1 || context.reduce,
                                 onHidden: () {
-                                  if (mounted && tab != i && i != 1 && _pages.contains(i)) {
+                                  if (mounted &&
+                                      tab != i &&
+                                      i != 1 &&
+                                      _pages.contains(i)) {
                                     setState(() => _pages.remove(i));
                                   }
                                 },
@@ -354,8 +320,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                   stops: const [0, .45, 1],
                                   colors: [
                                     context.colors.surface.withValues(alpha: 0),
-                                    context.colors.surface.withValues(alpha: style == GlassStyle.liquid ? .16 : .40),
-                                    context.colors.surface.withValues(alpha: .84),
+                                    context.colors.surface.withValues(
+                                      alpha: style == GlassStyle.liquid
+                                          ? .16
+                                          : .40,
+                                    ),
+                                    context.colors.surface.withValues(
+                                      alpha: .84,
+                                    ),
                                   ],
                                 ),
                               ),

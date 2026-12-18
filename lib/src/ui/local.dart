@@ -18,6 +18,7 @@ class LocalPage extends StatefulWidget {
 }
 
 class _LocalPageState extends State<LocalPage> {
+  static final _portPattern = RegExp(r'^[0-9]{4,5}$');
   final _form = GlobalKey<FormState>();
   final _host = TextEditingController(text: '127.0.0.1');
   final _ports = {
@@ -189,17 +190,13 @@ class _LocalPageState extends State<LocalPage> {
         textDirection: TextDirection.ltr,
         enabled: !active,
         keyboardType: TextInputType.number,
-        inputFormatters: [
-          networkDigits,
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(5),
-        ],
+        inputFormatters: [networkDigits],
         decoration: InputDecoration(
           labelText: context.t('端口', 'Port'),
           errorMaxLines: 5,
         ),
         validator: (text) {
-          final port = int.tryParse(text ?? '') ?? 0;
+          final port = text != null && _portPattern.hasMatch(text) ? int.parse(text) : 0;
           return port < 1024 || port > 65535
               ? context.t(
                   '端口范围为 1024 至 65535。',
@@ -249,6 +246,7 @@ class _LocalPageState extends State<LocalPage> {
                           protocol == LanProtocol.openSpeedTest ? Icons.speed_rounded : Icons.swap_horiz_rounded,
                           size: 18,
                         ),
+                        key: ValueKey('lan-${protocol.name}'),
                         label: Text(protocol.label),
                         showCheckmark: false,
                         selected: !_router && _protocol == protocol,
@@ -290,14 +288,14 @@ class _LocalPageState extends State<LocalPage> {
                                 icon: narrow
                                     ? null
                                     : const Icon(Icons.devices_rounded),
-                                label: Text(context.t('客户端', 'Client')),
+                                label: Text(context.t('客户端', 'Client'), key: const ValueKey('lan-client')),
                               ),
                               ButtonSegment(
                                 value: true,
                                 icon: narrow
                                     ? null
                                     : const Icon(Icons.dns_rounded),
-                                label: Text(context.t('服务端', 'Server')),
+                                label: Text(context.t('服务端', 'Server'), key: const ValueKey('lan-server')),
                               ),
                             ],
                             selected: {_server},
@@ -342,6 +340,7 @@ class _LocalPageState extends State<LocalPage> {
                               children: [
                                 for (final seconds in [3, 5, 10])
                                   ChoiceChip(
+                                    key: ValueKey('lan-duration-$seconds'),
                                     label: Text(
                                       '${context.integer(seconds)} s',
                                     ),

@@ -46,7 +46,12 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   Future<void> _choose() async {
     final selected = await Navigator.push<Selection>(
       context,
-      MaterialPageRoute(builder: (_) => Nodes(selected: model.options.node, automaticSource: model.options.automaticSource)),
+      MaterialPageRoute(
+        builder: (_) => Nodes(
+          selected: model.options.node,
+          automaticSource: model.options.automaticSource,
+        ),
+      ),
     );
     if (selected != null && mounted) {
       model.configure(
@@ -72,7 +77,12 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
         child: LayoutBuilder(
           builder: (context, limits) {
             final wide = limits.maxWidth >= 820;
-            final gap = wide ? 24.0 : 14.0;
+            final compact = !wide && limits.maxHeight < 940;
+            final gap = wide
+                ? 24.0
+                : compact
+                ? 10.0
+                : 14.0;
             final inset = wide
                 ? 32.0
                 : limits.maxWidth < 360
@@ -81,9 +91,9 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
             return SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 inset,
-                12,
+                compact ? 6 : 12,
                 inset,
-                dockInset(context) + 20,
+                dockInset(context) + (compact ? 0 : 20),
               ),
               child: Center(
                 child: ConstrainedBox(
@@ -101,13 +111,18 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                         builder: (context, _) {
                           final state = model.current;
                           final dial = Dial(
+                            compact: compact,
                             motion: motion,
                             reading: state,
                             action: state.running ? model.stop : widget.onStart,
                           );
                           final options = model.options;
                           final node = state.node ?? options.node;
-                          final china = options.automaticSource == Source.mainland;
+                          final china =
+                              options.automaticSource == Source.mainland;
+                          final nodeStyle = node == null
+                              ? null
+                              : context.nodeStyle(node);
                           final details = Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -133,6 +148,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                               ],
                               _Pair(
                                 a: _Metric(
+                                  compact: compact,
                                   label: context.download,
                                   icon: Icons.south_rounded,
                                   color: context.downColor,
@@ -140,6 +156,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                                   points: model.down,
                                 ),
                                 b: _Metric(
+                                  compact: compact,
                                   label: context.upload,
                                   icon: Icons.north_rounded,
                                   color: context.upColor,
@@ -150,19 +167,21 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                               const SizedBox(height: 10),
                               _Pair(
                                 a: _Metric(
+                                  compact: compact,
                                   label: context.latency,
                                   icon: Icons.timer_outlined,
                                   color: context.colors.onSurfaceVariant,
                                   value: state.latency?.median,
                                 ),
                                 b: _Metric(
+                                  compact: compact,
                                   label: context.jitter,
                                   icon: Icons.vibration_rounded,
                                   color: context.colors.onSurfaceVariant,
                                   value: state.latency?.jitter,
                                 ),
                               ),
-                              const SizedBox(height: 14),
+                              SizedBox(height: compact ? 10 : 14),
                               Material(
                                 clipBehavior: Clip.antiAlias,
                                 color: context.colors.surfaceContainer,
@@ -171,20 +190,34 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                                   children: [
                                     ListTile(
                                       key: const ValueKey('nodes'),
+                                      dense: compact,
                                       enabled: !state.running,
                                       onTap: _choose,
                                       leading: const Icon(Icons.public_rounded),
                                       title: Text(
-                                        node?.name ?? (china ? context.t('中国大陆自动优选', 'China auto-select') : context.automatic),
+                                        node?.name ??
+                                            (china
+                                                ? context.t(
+                                                    '中国大陆自动优选',
+                                                    'China auto-select',
+                                                  )
+                                                : context.automatic),
+                                        style: nodeStyle,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                       subtitle: Text(
-                                        node?.details ?? (china ? context.t('检测中国大陆节点的可用性', 'Test available mainland nodes') :
-                                            context.t(
-                                              '附近节点与 Cloudflare 择优',
-                                              'Nearby servers and Cloudflare',
-                                            )),
+                                        node?.details ??
+                                            (china
+                                                ? context.t(
+                                                    '检测中国大陆节点的可用性',
+                                                    'Test available mainland nodes',
+                                                  )
+                                                : context.t(
+                                                    '附近节点与 Cloudflare 择优',
+                                                    'Nearby servers and Cloudflare',
+                                                  )),
+                                        style: nodeStyle,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -200,6 +233,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
                                     ),
                                     ListTile(
                                       key: const ValueKey('settings'),
+                                      dense: compact,
                                       enabled: !state.running,
                                       onTap: _configure,
                                       leading: const Icon(Icons.tune_rounded),
@@ -303,12 +337,14 @@ class _Pair extends StatelessWidget {
 
 class _Metric extends StatelessWidget {
   const _Metric({
+    required this.compact,
     required this.label,
     required this.icon,
     required this.color,
     required this.value,
     this.points,
   });
+  final bool compact;
   final String label;
   final IconData icon;
   final Color color;
@@ -324,7 +360,14 @@ class _Metric extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.all(big ? 16 : 14),
+        padding: EdgeInsets.symmetric(
+          horizontal: big ? 16 : 14,
+          vertical: compact
+              ? 10
+              : big
+              ? 16
+              : 14,
+        ),
         decoration: BoxDecoration(
           color: big
               ? Color.alphaBlend(
@@ -349,7 +392,7 @@ class _Metric extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: compact ? 4 : 6),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text.rich(
@@ -371,10 +414,10 @@ class _Metric extends StatelessWidget {
               ),
             ),
             if (big) ...[
-              const SizedBox(height: 8),
+              SizedBox(height: compact ? 4 : 8),
               RepaintBoundary(
                 child: CustomPaint(
-                  size: const Size(double.infinity, 32),
+                  size: Size(double.infinity, compact ? 22 : 32),
                   painter: Sparkline(points!, color),
                 ),
               ),

@@ -6,14 +6,15 @@ import 'formatting.dart';
 import 'labels.dart';
 import 'motion.dart';
 
-
 class Dial extends StatelessWidget {
   const Dial({
     super.key,
+    required this.compact,
     required this.motion,
     required this.reading,
     required this.action,
   });
+  final bool compact;
   final AuroraMotion motion;
   final Reading reading;
   final VoidCallback action;
@@ -28,7 +29,10 @@ class Dial extends StatelessWidget {
         : context.t('重新测速', 'Test again');
     final phase = reading.phase;
     final colors = context.colors;
-    final background = Color.alphaBlend(Colors.black.withValues(alpha: context.dark ? .48 : .18), colors.onPrimaryFixed);
+    final background = Color.alphaBlend(
+      Colors.black.withValues(alpha: context.dark ? .48 : .18),
+      colors.onPrimaryFixed,
+    );
     final primary = colors.primaryFixedDim;
     final secondary = colors.tertiaryFixedDim;
     final accent = phase == Phase.upload ? secondary : primary;
@@ -40,7 +44,9 @@ class Dial extends StatelessWidget {
         borderRadius: BorderRadius.circular(40),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
+        padding: compact
+            ? const EdgeInsets.fromLTRB(16, 14, 16, 14)
+            : const EdgeInsets.fromLTRB(18, 20, 18, 22),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -87,17 +93,19 @@ class Dial extends StatelessWidget {
                 const SizedBox(width: 6),
               ],
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: compact ? 4 : 12),
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
+                constraints: BoxConstraints(maxWidth: compact ? 292 : 420),
                 child: AspectRatio(
                   aspectRatio: 1.34,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       RepaintBoundary(
-                        child: CustomPaint(painter: _Arc(motion, primary, secondary, background)),
+                        child: CustomPaint(
+                          painter: _Arc(motion, primary, secondary, background),
+                        ),
                       ),
                       const IgnorePointer(
                         child: ExcludeSemantics(child: _Scale()),
@@ -165,7 +173,7 @@ class Dial extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: compact ? 6 : 14),
             SizedBox(
               width: 300,
               child: FilledButton.icon(
@@ -173,8 +181,10 @@ class Dial extends StatelessWidget {
                 onPressed: action,
                 style: FilledButton.styleFrom(
                   backgroundColor: active ? colors.errorContainer : primary,
-                  foregroundColor: active ? colors.onErrorContainer : background,
-                  minimumSize: const Size(0, 62),
+                  foregroundColor: active
+                      ? colors.onErrorContainer
+                      : background,
+                  minimumSize: Size(0, compact ? 56 : 62),
                   textStyle: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
@@ -223,7 +233,9 @@ class _Scale extends StatelessWidget {
                       box.maxHeight * .632 + math.sin(angle) * radius * .80 - 9,
                   child: Center(
                     child: Text(
-                      value >= 1000 ? '${context.integer(value ~/ 1000)}k' : context.integer(value),
+                      value >= 1000
+                          ? '${context.integer(value ~/ 1000)}k'
+                          : context.integer(value),
                       style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 11,
@@ -241,7 +253,8 @@ class _Scale extends StatelessWidget {
 }
 
 class _Arc extends CustomPainter {
-  _Arc(this.motion, this.primary, this.secondary, this.background) : super(repaint: motion);
+  _Arc(this.motion, this.primary, this.secondary, this.background)
+    : super(repaint: motion);
   final AuroraMotion motion;
   final Color primary, secondary, background;
   @override
@@ -306,7 +319,11 @@ class _Arc extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Arc old) => old.motion != motion || old.primary != primary || old.secondary != secondary || old.background != background;
+  bool shouldRepaint(_Arc old) =>
+      old.motion != motion ||
+      old.primary != primary ||
+      old.secondary != secondary ||
+      old.background != background;
 }
 
 class Sparkline extends CustomPainter {

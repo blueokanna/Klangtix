@@ -297,13 +297,14 @@ class _NodesState extends State<Nodes> {
                   itemCount: _items.length,
                   itemBuilder: (_, i) {
                     final node = _items[i];
+                    final style = context.nodeStyle(node);
                     return ListTile(
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 22,
                         vertical: 4,
                       ),
-                      title: Text(node.name),
-                      subtitle: Text(node.details),
+                      title: Text(node.name, style: style),
+                      subtitle: Text(node.details, style: style),
                       trailing: Icon(
                         widget.selected?.host == node.host
                             ? Icons.check_circle_rounded

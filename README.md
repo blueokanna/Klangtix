@@ -6,9 +6,9 @@ Klangtix measures public HTTPS performance, local network throughput and Wi-Fi l
 
 ![A completed public HTTPS test in the native Windows runner](docs/images/desktop-dark.png)
 
-[Android home screen](docs/images/compact-light.png) · [ktix in Simplified Chinese](docs/images/ktix-zh.png) · [ktix in German](docs/images/ktix-de.png)
+[Android home screen](docs/images/compact-light.png) · [Appearance](docs/images/appearance.png) · [LAN client](docs/images/lan-client.png) · [ktix in Simplified Chinese](docs/images/ktix-zh.png) · [ktix in German](docs/images/ktix-de.png)
 
-The Android screenshots came from an emulator. The two ktix views show the same measurement before and after a language change. `10.0.2.2` reaches the emulator host. No Wi-Fi rates were available on the virtual interface.
+The Android screenshots show the app on an API 37 emulator. Both ktix views show the same five replies from `10.0.2.2`, the emulator host, with a median round trip of 4.37 ms. Android reported 2 Mbps receive and 1 Mbps transmit for the virtual interface. These figures describe the emulator’s link metadata and cannot establish the throughput of a physical Wi-Fi connection.
 
 | Measurement | Open | Peer requirements |
 | --- | --- | --- |
@@ -96,13 +96,15 @@ Open **Local network → ktix → Check link**. Leave the address blank to read 
 2. On the client select the same protocol and enter the listener's address and port. Ports must be in the range 1024–65535. Select 3, 5 or 10 seconds per direction. The app measures download first, then upload. Directions use the client's perspective. LAN runs are timed and may transfer more data than the public profiles allow.
 3. Stop the listener when finished. Switching tabs keeps the task active. Pausing or detaching the app stops it and releases the port. Only one public measurement, local session or ktix task can run at a time. For failed connections, check guest-network isolation, local network permissions and the firewall rule for the chosen private interface.
 
+The form remembers separate ports for OpenSpeedTest and iperf3 during the current session. Address and port fields accept fullwidth, Arabic-Indic and extended Arabic-Indic digits. Addresses also accept fullwidth periods. The app validates the entire port entry and flags extra digits or punctuation without silently changing the port.
+
 **Network boundary.** The UI accepts IPv4 loopback or RFC 1918 private addresses. ktix also excludes loopback. LAN transfers are unencrypted and unauthenticated. Use only devices you control. Do not forward these ports to the Internet. A private source address alone cannot authenticate a peer.
 
 ### OpenSpeedTest
 
 The default port is `3000`. The HTTP client uses `GET /downloading` and `POST /upload`. The included server streams 30 MiB per download, limits each upload to 35 MiB and accepts up to 32 active requests. It supports `HEAD` and `OPTIONS` and checks the remote address, `Host` and browser origin. The server displays recent completed requests. The client measures an entire phase, so the two views have different sampling windows.
 
-Open `http://192.168.1.20:3000/` in a LAN browser, replacing the example address with the selected interface. The built-in page follows the browser's language, runs for three seconds per direction and supports cancellation. The bundled peers and browser page have been tested together. Interoperability with a separately installed upstream OpenSpeedTest release remains unverified.
+Open `http://192.168.1.20:3000/` in a LAN browser, replacing the example address with the selected interface. The built-in page follows the browser’s language, runs for three seconds per direction and supports cancellation. Tests cover both built-in peers and the bundled browser page. A separate loopback test exercised the client against Nginx with the upstream OpenSpeedTest configuration and 30 MiB download file. The upstream browser client has not been tested against the built-in server.
 
 ### iperf3
 
@@ -181,7 +183,9 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tool\package_win
 The `build\distribution` directory contains two self-contained distribution files. Each includes the Flutter runtime, Rust DLL, assets and required runtime libraries.
 
 - **Klangtix-Portable.exe** extracts a private runtime directory for each launch and removes it after normal exit. It creates no installed application entry. A forced termination can leave temporary files.
-- **Klangtix-Setup.exe** installs for the current account under `%LOCALAPPDATA%\Programs\Klangtix`, registers an uninstaller and creates shortcuts. Setup and removal support `/S`. Remove a previous build before installing a changed file layout. The installer supports English, Simplified Chinese and German.
+- **Klangtix-Setup.exe** installs for the current account under `%LOCALAPPDATA%\Programs\Klangtix`, registers an uninstaller and creates shortcuts. Setup and removal support `/S`. Remove a previous build before installing a changed file layout.
+
+Both launchers use the [NSIS language tables](tool/windows/languages.nsh) for all 12 app languages. Windows selects the display language independently of the in-app setting. The Portuguese table uses Brazilian Portuguese and the Spanish table uses international Spanish. Unmatched languages fall back to English.
 
 `-Verify` opens two portable instances, then runs a separate isolated install, repair and removal test. It checks file hashes, shortcut targets, registry entries, directory junction handling and preservation of unrelated files. The script does not apply an Authenticode signature.
 
@@ -219,9 +223,14 @@ flutter test --no-pub --concurrency=1 test
 .\tool\build_ohos.ps1 -TestAdapter
 ```
 
-The suite uses local fixtures and a loopback HTTP server. It checks directory filtering, address policy, payload accounting, interrupted connections, v3 cancellation, receipt validation, worker shutdown, all 12 locales and compact layouts at 1.7× text scale. Set `IPERF3` to an absolute path to the CLI or add it to `PATH` to enable the four external interoperability tests. The adapter test resolves its staged manifest and runs the same Dart suite. HAP compilation, the ArkTS host and native arm64 loading require the DevEco toolchain and separate device verification.
+The suite uses local fixtures and a loopback HTTP server. It checks directory filtering, address policy, payload accounting, interrupted connections, v3 cancellation, receipt validation, worker shutdown, all 12 locales and compact layouts at 1.7× text scale. The adapter test resolves its staged manifest and runs the same Dart suite. HAP compilation, the ArkTS host and native arm64 loading require the DevEco toolchain and separate device verification.
 
-Run native integration tests sequentially. The LAN test exchanges local traffic. The ktix test checks the native bridge and the available interface. To require an actual reply, pass `--dart-define=KTIX_TEST_ROUTER=192.168.1.1` with an authorized private address that responds to ICMP.
+Two optional settings enable six interoperability tests in both suites.
+
+- Set `IPERF3` to the absolute path of the CLI or add its directory to `PATH`. Four tests exercise the app as client and server in normal and reverse TCP mode.
+- Start an independent HTTP OpenSpeedTest service on `127.0.0.1` and set `OPENSPEEDTEST_PORT` to its port. Two tests exercise download and upload for one second each. The service must expose `/downloading` and `/upload`.
+
+Run native integration tests sequentially. The [LAN test](integration_test/lan_test.dart) switches between both glass styles and drives the client and server controls for each protocol. It checks that a loopback peer can complete a transfer while the server view is hidden, then stops the listener from the UI. The ktix test checks the native bridge and the available interface. To require an actual reply, pass `--dart-define=KTIX_TEST_ROUTER=192.168.1.1` with an authorized private address that responds to ICMP.
 
 ```powershell
 cargo test --locked --manifest-path rust\Cargo.toml -- --include-ignored
@@ -251,13 +260,15 @@ flutter test -d windows integration_test\speed_test.dart integration_test\mainla
 
 **Appearance** offers system, light and dark modes with Jade, Indigo, Amber and Rose palettes. The [Material theme](lib/src/ui/design.dart) enables Material 3 Expressive for supported controls. Chips, segmented controls and the active emblem change shape with state. Dial accents and chart colors derive from the selected palette. [AuroraMotion](lib/src/ui/motion.dart) drives the needle, progress and phase color on a shared vsync ticker. A new target preserves spring velocity. Settled springs stop requesting frames. Reduced motion snaps the dial and navigation to their targets. Paint boundaries separate the dial and charts. Scheduling runs inside the Flutter app. System renderer load was not measured.
 
-The [navigation capsule](lib/src/ui/glass.dart) sits at the bottom on compact screens. **AeroGlass** blurs the clipped backdrop. **LiquidGlass** adds refraction through a [fragment shader](assets/shaders/liquid.frag) on supported renderers. A renderer without shader filters retains blur and edge highlights. High contrast uses an opaque surface. At 860 logical pixels and above, navigation moves to the header and disables backdrop filtering.
+On compact screens, open [Appearance](lib/src/ui/appearance.dart) → **Navigation style** to change the [bottom capsule](lib/src/ui/glass.dart). **AeroGlass** blurs the clipped backdrop. **LiquidGlass** adds refraction through a [fragment shader](assets/shaders/liquid.frag) on supported renderers. If shader filters are unavailable, the capsule retains blur and edge highlights. High contrast uses an opaque surface. At 860 logical pixels and above, navigation moves to the header and disables backdrop filtering.
+
+Tap a destination or drag the [selection indicator](lib/src/ui/dock_selector.dart) horizontally. The highlight and its foreground share one animated clip, so icon and text colors change precisely at the moving edge. Releasing the gesture selects a destination. A system cancellation returns to the current page. Arabic reverses the drag direction. When space is limited, the capsule shortens labels or shows icons with full tooltips and screen reader labels.
 
 ### Languages and fonts
 
 The [locale resolver](lib/src/ui/translations.dart) supports English, Simplified and Traditional Chinese, Japanese, Korean, French, German, Spanish, Portuguese, Russian, Arabic and Italian. An explicit Chinese script takes precedence over the region. Arabic layouts use right-to-left navigation. Numeric formatting follows the active locale. The server's browser page uses the request language preferences.
 
-Noto Sans and Noto Sans Arabic ship alongside four CJK subsets. Only the active script is added to Flutter's fallback list. Dynamic names outside the subsets rely on system font coverage. The four original CJK fonts remain in [the source directory](assets/fonts) for regeneration. Their combined packaged size fell from 41,637,060 to 2,474,352 bytes. The six fonts retain their SIL Open Font License notices.
+Noto Sans and Noto Sans Arabic ship alongside four CJK subsets. The theme loads fallback fonts for the active script. [Node labels](lib/src/ui/formatting.dart) also use the script and region of the node, so the English interface can display a Japanese city or an Arabic operator with bundled fonts. Characters outside the subsets rely on system fonts. The four original CJK fonts remain in [the source directory](assets/fonts) for regeneration. Their combined packaged size fell from 41,637,060 to 2,474,564 bytes. The six fonts retain their SIL Open Font License notices.
 
 After changing translations or bundled names, install `fonttools==4.69.1` in the Python environment used for asset generation. Run the [subset script](tool/subset_fonts.ps1) before rebuilding the app. The script reads Dart sources and bundled node data and writes only to the `ui` subdirectory.
 
@@ -269,16 +280,16 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tool\subset_font
 
 [Upload generation](lib/src/payload.dart) reuses one immutable 64 KiB block per sending isolate and streams the last partial block as a view. The [app shell](lib/src/ui/shell.dart) builds pages on first use, suspends tickers on inactive pages and releases the Internet and history views after transitions. It retains the LAN form. The theme cache holds a light and a dark entry for the current locale, palette and contrast setting.
 
-Each row compares the median of three launches on the same host and build mode, sampled seven seconds after launch. The Android tab sequence was Local network, History, Internet, with waits of two, two and four seconds. Windows values come from the running app's process counters. Android PSS comes from `dumpsys meminfo`. Percentages use the original KiB measurements.
+Each row compares the median of three launches on the same host in the same build mode. Windows samples use the app’s process counters seven seconds after process creation. On the Android API 37 emulator (1080 × 2400, 420 dpi), the first `dumpsys meminfo` sample follows `am start -W` and a seven-second wait. The second follows a switch to Local network, History and Internet with waits of two, two and four seconds. Percentages use the original KiB measurements.
 
 | Environment and metric | Before | After | Reduction |
 | --- | ---: | ---: | ---: |
-| Windows x64 Release, private bytes | 322.3 MiB | 188.6 MiB | 41.5% |
-| Windows x64 Release, working set | 133.8 MiB | 117.0 MiB | 12.6% |
-| Android API 37 emulator, Debug, cold-start PSS | 387.4 MiB | 295.4 MiB | 23.7% |
-| Android API 37 emulator, Debug, PSS after switching tabs | 382.5 MiB | 327.1 MiB | 14.5% |
+| Windows x64 Release, private bytes | 322.3 MiB | 171.2 MiB | 46.9% |
+| Windows x64 Release, working set | 133.8 MiB | 117.3 MiB | 12.3% |
+| Android API 37 emulator, Debug, cold-start PSS | 387.4 MiB | 290.0 MiB | 25.1% |
+| Android API 37 emulator, Debug, PSS after switching tabs | 382.5 MiB | 316.1 MiB | 17.4% |
 
-These samples describe startup and navigation. Peak load during transfers and physical Android device performance require separate measurements. Windows private bytes and Android proportional set size have different accounting rules.
+The three Windows private memory samples were 168.2, 171.2 and 305.3 MiB. The working set ranged from 116.9 to 139.8 MiB. The spread limits the precision of the comparison. Startup and navigation samples cannot predict peak memory during transfers or performance on physical phones. Windows private bytes and Android proportional set size use different accounting rules.
 
 The [monochrome mark](assets/branding/mark.svg) has light and dark variants. Android includes adaptive, legacy and themed monochrome resources. iOS provides standard, dark and tinted artwork. HarmonyOS includes base and dark resources. Actual launcher selection depends on the platform and launcher. Run the asset generators in Windows PowerShell with WPF available.
 

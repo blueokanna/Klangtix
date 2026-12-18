@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'src/controller.dart';
+import 'src/ui/appearance.dart';
 import 'src/ui/design.dart';
 import 'src/ui/shell.dart';
 import 'src/ui/translations.dart';
@@ -90,10 +91,11 @@ class _KlangtixState extends State<Klangtix> with WidgetsBindingObserver {
                 borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
               ),
             ),
-            popupMenuTheme: PopupMenuThemeData(
+            cardTheme: CardThemeData(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(26),
               ),
+              margin: const EdgeInsets.only(bottom: 8),
             ),
             inputDecorationTheme: InputDecorationThemeData(
               filled: true,

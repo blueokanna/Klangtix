@@ -6,9 +6,9 @@ Klangtix 提供公网 HTTPS 测速、局域网双端吞吐测试和无线链路�
 
 ![Windows 原生窗口中的公网实测结果](docs/images/desktop-dark.png)
 
-[Android 浅色首页](docs/images/compact-light.png) · [ktix 简体中文](docs/images/ktix-zh.png) · [ktix 德语](docs/images/ktix-de.png)
+[Android 浅色首页](docs/images/compact-light.png) · [外观面板](docs/images/appearance.png) · [局域网客户端](docs/images/lan-client.png) · [ktix 简体中文](docs/images/ktix-zh.png) · [ktix 德语](docs/images/ktix-de.png)
 
-手机截图来自 Android 模拟器。`10.0.2.2` 是模拟器访问宿主机的专用地址。两张 ktix 截图展示同一次探测切换语言后的读数。模拟器没有提供无线链路速率，这两项保留为空。
+手机截图来自 Android API 37 模拟器。两张 ktix 截图展示同一次探测切换语言后的读数。模拟器通过 `10.0.2.2` 访问宿主机，收到 5 次回显应答，往返延迟中位数为 4.37 ms。接收 2 Mbps、发送 1 Mbps 是 Android 为虚拟接口报告的链路参数，不能据此推断实体 Wi-Fi 网络的吞吐量。
 
 | 测量目标 | 应用入口 | 所需对端 |
 | --- | --- | --- |
@@ -98,13 +98,15 @@ Klangtix 提供公网 HTTPS 测速、局域网双端吞吐测试和无线链路�
 2. 客户端选择相同协议，输入服务端的私网 IPv4 地址和端口。端口范围为 1024–65535。单向时长可选 3、5 或 10 秒，先下载再上传。速率方向以客户端为准。局域网模式按时间运行，流量可超过公网模式上限。
 3. 测试结束后停止服务器。切换应用内页面会保留当前任务。应用暂停或分离时会停止任务并释放监听端口。公网测速、局域网测试和 ktix 互斥。若无法连接，检查访客网络隔离、系统局域网权限以及主机防火墙对所选私有接口的入站规则。
 
+切换协议时，当前会话分别保留 OpenSpeedTest 和 iperf3 的端口。地址和端口接受全角数字及两组阿拉伯文数字，地址还接受全角句点。端口必须完整通过校验。粘贴超长数值或夹杂其他字符的端口时，应用保留输入并提示更正。
+
 **网络边界**　界面只接受回环地址或 RFC 1918 私有 IPv4 地址。ktix 还排除回环地址。局域网协议采用明文传输且没有用户认证。仅在受控设备间使用，不应配置公网端口映射。私网地址本身无法验证设备身份。
 
 ### OpenSpeedTest
 
 默认端口为 `3000`。客户端使用 HTTP `GET /downloading` 和 `POST /upload`。内置服务器提供 30 MiB 下载响应，单次上传限制为 35 MiB，最多同时处理 32 个请求。服务端支持 `HEAD` 和 `OPTIONS`，检查对端地址、`Host` 和浏览器请求来源。服务器显示最近完成的请求样本，客户端按整个阶段计量，两个读数的统计窗口不同。
 
-在局域网浏览器中访问 `http://192.168.1.20:3000/`，将示例地址替换为实际监听地址。随服务提供的轻量页面按浏览器语言显示，两个方向各运行 3 秒，支持取消。已验证内置双端及浏览器收发，尚未与独立部署的上游 OpenSpeedTest 版本交叉验证。
+在局域网浏览器中访问 `http://192.168.1.20:3000/`，将示例地址替换为实际监听地址。内置页面按浏览器语言显示，两个方向各运行 3 秒，支持取消。已验证内置双端及浏览器收发。另在本机回环地址上使用 OpenSpeedTest 上游的 Nginx 配置及 30 MiB 下载文件，验证了应用客户端的上传与下载。上游浏览器客户端与内置服务器之间的完整流程尚未验证。
 
 ### iperf3
 
@@ -183,7 +185,9 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tool\package_win
 `build\distribution` 目录生成两个独立的 EXE，均包含 Flutter 运行时、Rust 动态库、应用资源和必要的运行库。
 
 - **Klangtix-Portable.exe** 每次启动时解包到独立的临时目录，正常退出后清理，不注册安装信息。强制结束进程可能留下临时文件。
-- **Klangtix-Setup.exe** 安装到当前账户的 `%LOCALAPPDATA%\Programs\Klangtix`，创建快捷方式及卸载项。安装、卸载均支持 `/S` 静默模式。文件布局发生变化时，先卸载旧版本。安装程序支持简体中文、德语和英语。
+- **Klangtix-Setup.exe** 安装到当前账户的 `%LOCALAPPDATA%\Programs\Klangtix`，创建快捷方式及卸载项。安装、卸载均支持 `/S` 静默模式。文件布局发生变化时，先卸载旧版本。
+
+两份 EXE 的[语言资源](tool/windows/languages.nsh)覆盖应用支持的 12 种语言。NSIS 按 Windows 显示语言选择提示文案，独立于应用内语言设置。葡萄牙语使用巴西版本，西班牙语使用国际版本。系统语言不匹配时回退至英语。
 
 `-Verify` 会同时启动两个便携实例，并使用独立的测试安装包在隔离目录完成安装、修复和卸载。验证内容包括文件哈希、快捷方式、注册表、目录联接点拦截及用户文件保留。打包脚本不附加 Authenticode 签名。
 
@@ -221,9 +225,14 @@ flutter test --no-pub --concurrency=1 test
 .\tool\build_ohos.ps1 -TestAdapter
 ```
 
-回归测试使用本地数据和仅监听回环地址的 HTTP 服务，覆盖目录过滤、公网地址限制、流量额度、连接中断、v3 传输取消、回执校验、工作线程退出、12 种语言及 1.7 倍文字缩放下的窄屏布局。将 `IPERF3` 设为命令行程序的绝对路径，或将其目录加入 `PATH`，即可启用 4 项外部互通测试。适配层测试会先解析临时工程的依赖，再运行相同的 Dart 测试集。HAP 编译、ArkTS 宿主和 arm64 原生库加载仍需使用 DevEco 工具链和设备单独验证。
+回归测试使用本地数据和仅监听回环地址的 HTTP 服务，覆盖目录过滤、公网地址限制、流量额度、连接中断、v3 传输取消、回执校验、工作线程退出、12 种语言及 1.7 倍文字缩放下的窄屏布局。适配层测试会先解析临时工程的依赖，再运行相同的 Dart 测试集。HAP 编译、ArkTS 宿主和 arm64 原生库加载仍需使用 DevEco 工具链和设备单独验证。
 
-各目标的原生集成测试依次执行。局域网用例会在本机收发数据。ktix 用例检查原生桥接和当前网络接口。若需将收到真实回显设为通过条件，可附加 `--dart-define=KTIX_TEST_ROUTER=192.168.1.1`，将地址替换为经授权且支持 ICMP 的私有地址。
+主工程和适配层均可启用 6 项外部互通测试。
+
+- 将 `IPERF3` 设为命令行程序的绝对路径，或将其目录加入 `PATH`。4 项测试分别覆盖应用作为客户端和服务端时的正向及反向 TCP 传输。
+- 在 `127.0.0.1` 上启动独立的 OpenSpeedTest HTTP 服务，将 `OPENSPEEDTEST_PORT` 设为监听端口。2 项测试分别执行 1 秒下载和 1 秒上传，服务需提供 `/downloading` 和 `/upload`。
+
+各目标的原生集成测试依次执行。[局域网用例](integration_test/lan_test.dart)切换两种玻璃样式，并从界面分别启动两种协议的客户端和服务端。用例还会在切换到其他页面后通过回环地址完成一次传输，再返回局域网页面停止监听。ktix 用例检查原生桥接和当前网络接口。若需将收到真实回显设为通过条件，可附加 `--dart-define=KTIX_TEST_ROUTER=192.168.1.1`，将地址替换为经授权且支持 ICMP 的私有地址。
 
 ```powershell
 cargo test --locked --manifest-path rust\Cargo.toml -- --include-ignored
@@ -253,13 +262,15 @@ flutter test -d windows integration_test\speed_test.dart integration_test\mainla
 
 「外观」提供跟随系统、浅色、深色三种模式，主题色可选翡翠绿、靛蓝、琥珀橙和玫瑰红。[Material 主题](lib/src/ui/design.dart)为支持的组件启用 Material 3 Expressive。选项标签、分段按钮和活动标记的形状随交互状态变化，表盘与曲线颜色随主题更新。[AuroraMotion](lib/src/ui/motion.dart)通过同一个垂直同步时钟驱动指针、进度和阶段颜色。目标值变化时延续弹簧速度，动画收敛后停止请求新帧。系统启用「减少动态效果」时，表盘和导航选择直接更新到目标位置。表盘和速率曲线分别设置重绘边界。调度位于 Flutter 应用层，尚未测量系统级渲染负载变化。
 
-窄屏使用底部[胶囊导航栏](lib/src/ui/glass.dart)。**AeroGlass** 对胶囊轮廓内的背景做模糊处理。**LiquidGlass** 在支持图像着色器滤镜的渲染器上叠加[折射效果](assets/shaders/liquid.frag)，不支持时保留模糊和边缘高光。高对比度模式使用不透明背景。窗口宽度达到 860 逻辑像素后，导航移至顶部并停用背景滤镜。
+窄屏下可在[外观面板](lib/src/ui/appearance.dart)的「导航栏样式」中设置底部[胶囊导航栏](lib/src/ui/glass.dart)。**AeroGlass** 对胶囊轮廓内的背景做模糊处理。**LiquidGlass** 在支持图像着色器滤镜的渲染器上叠加[折射效果](assets/shaders/liquid.frag)，不支持时保留模糊和边缘高光。高对比度模式使用不透明背景。窗口宽度达到 860 逻辑像素后，导航移至顶部并停用背景滤镜。
+
+点击标签或横向拖动[选中指示器](lib/src/ui/dock_selector.dart)即可切页。指示器与前景共用一个动态裁切区域，图标与文字沿移动边缘同步切色。松手时确定目标页，系统取消手势时回到原页。阿拉伯语布局同步反转拖动方向。空间不足时显示短标签或仅保留图标，工具提示和屏幕阅读器仍提供完整名称。
 
 ### 语言与字体
 
 [语言匹配规则](lib/src/ui/translations.dart)覆盖简体中文、繁体中文、英语、日语、韩语、法语、德语、西班牙语、葡萄牙语、俄语、阿拉伯语和意大利语。中文优先采用语言标记中明确指定的简繁字形，其次根据地区判断。阿拉伯语采用从右到左的导航布局。数值按当前语言格式显示。内置浏览器页面独立读取请求中的语言偏好。
 
-应用随附 Noto Sans、Noto Sans Arabic 和四套中日韩字形子集。Flutter 按当前语言选择回退字体，动态地名中未收录的字符由系统字体补足。[字体源目录](assets/fonts)保留四套完整的中日韩字体，便于重新生成。四套字体计入应用资源的总大小由 41,637,060 字节降至 2,474,352 字节。六套字体均保留 SIL Open Font License 许可声明。
+应用随附 Noto Sans、Noto Sans Arabic 和四套中日韩字形子集。主题按界面语言设置回退字体。[节点名称与地区](lib/src/ui/formatting.dart)还会按文字和地区单独选择字体，因此英文界面也能使用内置字体显示日语地名和阿拉伯语运营商名称。未收录的字符由系统字体补足。[字体源目录](assets/fonts)保留四套完整的中日韩字体，便于重新生成。四套字体计入应用资源的总大小由 41,637,060 字节降至 2,474,564 字节。六套字体均保留 SIL Open Font License 许可声明。
 
 更新翻译或节点数据后，在生成资源的 Python 环境中安装 `fonttools==4.69.1`，构建前执行[字形裁剪脚本](tool/subset_fonts.ps1)。脚本从 Dart 源码和内置节点数据提取字符，将生成的字体写入 `ui` 子目录。
 
@@ -271,16 +282,16 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tool\subset_font
 
 [上传数据生成器](lib/src/payload.dart)在每个发送 isolate 内复用一块 64 KiB 的只读缓冲区，末尾不足一块的数据通过视图截取并按流写入。[页面容器](lib/src/ui/shell.dart)按需创建页面，暂停隐藏页面的动画，过渡结束后释放互联网和历史页面，同时保留局域网表单。主题缓存只保存当前语言、配色和对比度对应的明暗两套主题。
 
-每组在同一台设备、同一构建模式下启动三次，启动后等待 7 秒采样，表中取中位数。Android 切页依次进入局域网、历史和互联网，分别等待 2 秒、2 秒和 4 秒。Windows 读取应用进程计数器，Android 通过 `dumpsys meminfo` 读取按比例分摊的驻留内存（PSS）。降幅按原始 KiB 数据计算。
+每组在同一台设备、同一构建模式下启动三次，表中取中位数。Windows 在进程创建 7 秒后读取进程计数器。Android API 37 模拟器使用 1080 × 2400 分辨率和 420 dpi 屏幕密度，在 `am start -W` 返回 7 秒后通过 `dumpsys meminfo` 读取按比例分摊的驻留内存（PSS）。随后依次进入局域网、测速记录和互联网，分别等待 2 秒、2 秒和 4 秒，再次读取 PSS。降幅按原始 KiB 数据计算。
 
 | 环境与统计口径 | 优化前 | 优化后 | 降幅 |
 | --- | ---: | ---: | ---: |
-| Windows x64 Release，进程私有内存 | 322.3 MiB | 188.6 MiB | 41.5% |
-| Windows x64 Release，工作集 | 133.8 MiB | 117.0 MiB | 12.6% |
-| Android API 37 模拟器 Debug，冷启动 PSS | 387.4 MiB | 295.4 MiB | 23.7% |
-| Android API 37 模拟器 Debug，切页后 PSS | 382.5 MiB | 327.1 MiB | 14.5% |
+| Windows x64 Release，进程私有内存 | 322.3 MiB | 171.2 MiB | 46.9% |
+| Windows x64 Release，工作集 | 133.8 MiB | 117.3 MiB | 12.3% |
+| Android API 37 模拟器 Debug，冷启动 PSS | 387.4 MiB | 290.0 MiB | 25.1% |
+| Android API 37 模拟器 Debug，切页后 PSS | 382.5 MiB | 316.1 MiB | 17.4% |
 
-数据仅覆盖启动与页面切换。持续传输峰值和 Android 实体手机表现需另行测量。Windows 私有内存与 Android PSS 的统计口径不同，不能直接比较。
+Windows 三次私有内存读数分别为 168.2、171.2 和 305.3 MiB，工作集范围为 116.9 至 139.8 MiB。启动样本波动较大，中位数降幅不能代表每次启动的表现。数据仅覆盖启动与页面切换，持续传输峰值和 Android 实体手机表现需另行测量。Windows 私有内存与 Android PSS 的统计口径不同，不能直接比较。
 
 [黑白线条图标](assets/branding/mark.svg)提供亮色与暗色资源。Android 包含自适应图标、旧版位图和单色主题图层，iOS 提供标准、深色和着色版本，HarmonyOS 提供默认及深色资源。桌面图标的实际切换由系统版本和启动器决定。图标生成脚本依赖 Windows PowerShell 与 WPF。
 

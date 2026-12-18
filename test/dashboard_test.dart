@@ -20,6 +20,19 @@ class _Session extends SpeedSession {
 }
 
 void main() {
+  testWidgets('phone shows the payload limit above the navigation capsule', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 865);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const Klangtix());
+    await tester.pumpAndSettle();
+    final settings = tester.getRect(find.byKey(const ValueKey('settings')));
+    final nav = tester.getRect(find.byKey(const ValueKey('tab-0')));
+    expect(settings.bottom, lessThanOrEqualTo(nav.top - 10));
+    expect(find.byKey(const ValueKey('settings')).hitTestable(), findsOneWidget);
+  });
+
   testWidgets('China selection survives profile and color changes', (
     tester,
   ) async {

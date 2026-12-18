@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:klangtix/src/network/model.dart';
 import 'package:klangtix/src/ui/design.dart';
+import 'package:klangtix/src/ui/formatting.dart';
 import 'package:klangtix/src/ui/i18n_catalog.dart';
 import 'package:klangtix/src/ui/labels.dart';
 import 'package:klangtix/src/ui/translations.dart';
@@ -154,6 +155,26 @@ void main() {
     expect(fontFallback(const Locale('zh', 'SG')), ['Noto Sans SC']);
     expect(fontFallback(const Locale('ar', 'EG')), ['Noto Sans Arabic']);
     expect(fontFallback(const Locale('de', 'AT')), isEmpty);
+  });
+
+  testWidgets('foreign node names select bundled scripts independently of the UI locale', (tester) async {
+    const marker = SizedBox(key: ValueKey('location'));
+    await tester.pumpWidget(const MaterialApp(home: marker));
+    final context = tester.element(find.byWidget(marker));
+    const base = TextStyle(fontSize: 18);
+    expect(context.nodeStyle(Node.edge, base: base), same(base));
+    for (final (region, city, script) in [
+      ('Hong Kong', '香港', 'TC'),
+      ('Japan', '东京', 'JP'),
+      ('China', '苏州', 'SC'),
+      ('South Korea', '서울', 'KR'),
+      ('Egypt', 'القاهرة', 'Arabic'),
+    ]) {
+      final node = Node.parse('speed.example.org', region: region, city: city)!;
+      final style = context.nodeStyle(node, base: base)!;
+      expect(style.fontFamilyFallback!.first, 'Noto Sans $script');
+      expect(style.fontSize, base.fontSize);
+    }
   });
 
   testWidgets('transfer colors follow the active theme seed', (tester) async {

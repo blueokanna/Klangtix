@@ -215,7 +215,7 @@ class History extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     entry.result.node!.name,
-                                    style: context.type.titleMedium,
+                                    style: context.nodeStyle(entry.result.node!, base: context.type.titleMedium),
                                   ),
                                 ),
                                 IconButton(
@@ -253,6 +253,7 @@ class History extends StatelessWidget {
                             ),
                             SelectableText(
                               entry.result.node!.host,
+                              textDirection: TextDirection.ltr,
                               style: context.type.bodySmall,
                             ),
                           ],

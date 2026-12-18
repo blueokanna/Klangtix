@@ -28,7 +28,10 @@ void main() {
       shader.dispose();
     }
     Future<void> tap(String key) async {
-      await tester.tap(find.byKey(ValueKey(key)));
+      final target = find.byKey(ValueKey(key));
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
       await tester.pumpAndSettle();
     }
 
@@ -41,8 +44,12 @@ void main() {
       tester.widget<GlassNavigation>(find.byType(GlassNavigation)).style,
       GlassStyle.aero,
     );
-    final server = LanSession();
-    addTearDown(server.dispose);
+    await tap('appearance');
+    await tester.tap(find.text('LiquidGlass'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<GlassNavigation>(find.byType(GlassNavigation)).style, GlassStyle.liquid);
+    final peer = LanSession();
+    addTearDown(peer.dispose);
     Future<void> waitFor(LanSession session, LanPhase target) async {
       final timeout = Stopwatch()..start();
       while (session.phase != target &&
@@ -64,17 +71,37 @@ void main() {
         port: port,
         seconds: 3,
       );
-      await server.start(options(true));
-      await waitFor(server, LanPhase.listening);
-      await local.start(options(false));
+      await tap('lan-${protocol.name}');
+      await tap('lan-duration-3');
+      final field = find.byKey(const ValueKey('lan-port'));
+      await tester.enterText(field, '$port');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await peer.start(options(true));
+      await waitFor(peer, LanPhase.listening);
+      await tap('lan-run');
       await waitFor(local, LanPhase.complete);
+      expect(local.options!.protocol, protocol);
       expect(local.download!.bytes, greaterThan(0));
       expect(local.upload!.bytes, greaterThan(0));
-      debugPrint(
-        '${protocol.label} down=${local.download!.bytes} up=${local.upload!.bytes}',
-      );
-      server.stop();
-      await server.released;
+      debugPrint('${protocol.label} UI client down=${local.download!.bytes} up=${local.upload!.bytes}');
+      peer.stop();
+      await peer.released;
+      await tap('lan-server');
+      await tap('lan-run');
+      await waitFor(local, LanPhase.listening);
+      expect(local.options!.endpoint, '127.0.0.1:$port');
+      await tap('tab-2');
+      await peer.start(options(false));
+      await waitFor(peer, LanPhase.complete);
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(local.latest?.bytes, greaterThan(0));
+      debugPrint('${protocol.label} UI server down=${peer.download!.bytes} up=${peer.upload!.bytes}');
+      await tap('tab-1');
+      await tap('lan-run');
+      await local.released;
+      expect(local.phase, LanPhase.stopped);
+      await tap('lan-client');
     }
     const hostPort = int.fromEnvironment('KTIX_LAN_PORT');
     if (Platform.isAndroid && hostPort > 0) {

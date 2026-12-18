@@ -123,6 +123,13 @@ void main() {
     await tap(find.byKey(const ValueKey('tab-1')));
     final host = find.byKey(const ValueKey('lan-address'));
     final port = find.byKey(const ValueKey('lan-port'));
+    await tester.enterText(host, '8.8.8.8');
+    for (final invalid in ['52010x', '520101', '52.01']) {
+      await tester.enterText(port, invalid);
+      await tap(find.byKey(const ValueKey('lan-run')));
+      expect(find.text(invalid), findsOneWidget);
+      expect(find.text('Use a port from 1024 to 65535.'), findsOneWidget);
+    }
     await tester.enterText(host, '١٩٢.١٦٨.١.١٠');
     await tester.enterText(port, '８０８０');
     await tester.pumpAndSettle();
@@ -174,6 +181,13 @@ void main() {
       await tester.pumpAndSettle();
       final nav = tester.element(find.byType(GlassNavigation));
       expect(Directionality.of(nav), locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr);
+      await tester.tap(find.byKey(const ValueKey('appearance')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('AeroGlass'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('AeroGlass'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<GlassNavigation>(find.byType(GlassNavigation)).style, GlassStyle.aero);
       await tester.tap(find.byKey(const ValueKey('tab-1')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('lan-address')), findsOneWidget);
